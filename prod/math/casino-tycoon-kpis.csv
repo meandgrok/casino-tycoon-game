@@ -1,0 +1,8 @@
+Game,Vol,Units,Players,Sessions,Spins,Spins/Sess,Avg Bet,Coin-In,Coin-Out,Net Win,Hold %,RTP,Win/Unit/Day
+Wire Garden,High,1,16,19,1710,"=ROUND(F2/E2,1)",1.75,"=ROUND(F2*H2,0)","=ROUND(I2*M2,0)",=I2-J2,"=ROUND(K2/I2,4)",91.5%,"=ROUND(K2/C2,0)"
+Moon Pawnshop,Med-High,1,14,17,1617,"=ROUND(F3/E3,1)",1.50,"=ROUND(F3*H3,0)","=ROUND(I3*M3,0)",=I3-J3,"=ROUND(K3/I3,4)",92.0%,"=ROUND(K3/C3,0)"
+Static Hour,Low,1,18,22,4480,"=ROUND(F4/E4,1)",0.50,"=ROUND(F4*H4,0)","=ROUND(I4*M4,0)",=I4-J4,"=ROUND(K4/I4,4)",94.0%,"=ROUND(K4/C4,0)"
+Night Market,Med,1,17,21,3075,"=ROUND(F5/E5,1)",1.00,"=ROUND(F5*H5,0)","=ROUND(I5*M5,0)",=I5-J5,"=ROUND(K5/I5,4)",93.0%,"=ROUND(K5/C5,0)"
+Lost & Found,Med,1,15,18,2340,"=ROUND(F6/E6,1)",0.75,"=ROUND(F6*H6,0)","=ROUND(I6*M6,0)",=I6-J6,"=ROUND(K6/I6,4)",93.0%,"=ROUND(K6/C6,0)"
+Dust Archive,High,1,12,15,1125,"=ROUND(F7/E7,1)",2.50,"=ROUND(F7*H7,0)","=ROUND(I7*M7,0)",=I7-J7,"=ROUND(K7/I7,4)",91.0%,"=ROUND(K7/C7,0)"
+Total,,=SUM(C2:C7),=SUM(D2:D7),=SUM(E2:E7),=SUM(F2:F7),"=ROUND(AVERAGE(G2:G7),1)","=ROUND(AVERAGE(H2:H7),2)",=SUM(I2:I7),=SUM(J2:J7),=SUM(K2:K7),"=ROUND(K8/I8,4)","=ROUND(AVERAGE(M2:M7),4)","=ROUND(AVERAGE(N2:N7),0)"

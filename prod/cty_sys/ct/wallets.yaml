@@ -1,0 +1,8 @@
+# Pass 9 guest wallets: what each guest type walks in with and the bet per spin they are comfortable with.
+# bankroll: [low, high] dollars, drawn per guest (uniform). bet: [low, high] dollars per spin (each visit picks a wish inside it).
+# A guest only sits at a machine whose [min_bet, max_bet] overlaps their bet band, and rarely spends the whole bankroll.
+Grandma:     {bankroll: [10, 20],      bet: [0.25, 1.00]}
+Tourist:     {bankroll: [60, 150],     bet: [0.50, 2.50]}
+Influencer:  {bankroll: [150, 400],    bet: [1.00, 5.00]}
+High Roller: {bankroll: [800, 1400],   bet: [5.00, 25.00]}
+Whale:       {bankroll: [8000, 14000], bet: [25.00, 100.00]}

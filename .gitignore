@@ -1,0 +1,11 @@
+# Casino Tycoon (elle.cty): player data stays on each computer. Never commit.
+prod/cty_sys/saves/
+prod/cty_sys/exports/
+prod/cty_sys/custom-art/
+saves/
+exports/
+custom-art/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log

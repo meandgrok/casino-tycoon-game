@@ -1,0 +1,101 @@
+# Casino Tycoon - Upright v1 modular cabinet kit (TRUE ISO). YAML only (no .json in this folder).
+kit: upright-v1
+status: true-iso staged kit for sign-off (not wired into pieces/; drop-in target v1/pieces/modular/upright-v1/)
+canvas: 256x512
+canvas_px: {w: 256, h: 512}
+anchor: {x: center (128), bottom_y: 507, tile: '2x of the live 112x50 floor tile (224x100 diamond, edges +/-24.06 deg); canvas bottom-center (128,507)
+    on tile bottom vertex; floor screen uses half size 128x256'}
+projection: {type: true symmetric isometric orthographic, base_edge_slope: '50/112 (+/-24.06 deg) on both sides, V at (128,507)', plinth_width_px: 208,
+  plinth_width_of_224_diamond: 0.929}
+angles: [se, sw, nw, ne]
+angle_notes:
+  se: front, painted
+  sw: mirror of se
+  ne: back, painted
+  nw: mirror of ne
+  bbox_all_angles: [23, 182, 233, 507]
+files:
+  se: {base: upright_se_base.png, body_mask: upright_se_body-mask.png, led_mask: upright_se_led-mask.png}
+  sw: {base: upright_sw_base.png, body_mask: upright_sw_body-mask.png, led_mask: upright_sw_led-mask.png}
+  nw: {base: upright_nw_base.png, body_mask: upright_nw_body-mask.png, led_mask: upright_nw_led-mask.png}
+  ne: {base: upright_ne_base.png, body_mask: upright_ne_body-mask.png, led_mask: upright_ne_led-mask.png}
+quads:
+  order: TL, TR, BR, BL in 256x512 canvas px (visual corners of the insert art; sw already re-ordered so art is NOT mirrored)
+  se:
+    topper:
+    - [123.2, 249.0]
+    - [198.8, 225.7]
+    - [198.8, 245.8]
+    - [123.2, 269.6]
+    reel_window:
+    - [129.2, 284.8]
+    - [193.8, 263.7]
+    - [193.8, 318.4]
+    - [129.2, 340.0]
+    belly_glass:
+    - [139.2, 392.5]
+    - [202.1, 369.6]
+    - [202.1, 421.7]
+    - [139.2, 446.3]
+  sw:
+    topper:
+    - [57.2, 225.7]
+    - [132.8, 249.0]
+    - [132.8, 269.6]
+    - [57.2, 245.8]
+    reel_window:
+    - [62.2, 263.7]
+    - [126.8, 284.8]
+    - [126.8, 340.0]
+    - [62.2, 318.4]
+    belly_glass:
+    - [53.9, 369.6]
+    - [116.8, 392.5]
+    - [116.8, 446.3]
+    - [53.9, 421.7]
+  nw: none (back view)
+  ne: none (back view)
+insert_art:
+  topper:
+    size: [1088, 400]
+    aspect: 2.72:1
+  belly_glass:
+    size: [896, 400]
+    aspect: 2.24:1
+  rules: 'flat RGB PNG, no text; any image is cover-cropped to the aspect, then perspective-warped (homography from the 4 corners) into the quad
+    (true-iso quads are narrower than the source art: centre cover-crop to quad_aspect_on_cabinet)'
+  quad_aspect_on_cabinet: {topper: '3.84:1', reel_window: '1.23:1', belly_glass: '1.24:1'}
+recipe:
+  body_mask:
+    format: RGBA. alpha = how much of this pixel is painted body (0 on all brass, chrome, ink-on-brass, bezels, glass zones, button deck, buttons,
+      coin tray, LED strips). gray RGB = painted shading, where 64 == body midtone (x1.0), 128 == x2.0, 255 == ~x4.0
+    steps: [shade = body_mask.r / 64.0, contrast = 1.0 if luminance(tint) < 0.35; 0.45 if luminance(tint) > 0.70; else lerp 1.0 -> 0.45  (light
+        tints like cream/ivory need the flattened shading or shadows go muddy and highlights blow out), shade = 1 + (shade - 1) * contrast, 'tinted
+        = clamp(tint_rgb * shade, 0, 1)', 'out.rgb = lerp(base.rgb, tinted, body_mask.a)']
+    keep_painted_navy: 'skip the body step (body: null)'
+  led_mask:
+    format: RGBA, rgb is pure white, alpha = strip + soft glow (glow only falls on body panels, never brass)
+    steps: ['hot = clamp((led_mask.a - 0.85) / 0.15, 0, 1) * 0.35   # optional white-hot core', 'led_rgb = lerp(tint_rgb, white, hot)', 'out.rgb
+        = lerp(out.rgb, led_rgb, led_mask.a * strength)   # strength default 1.0; animate for chase/pulse']
+    single_tint: 'yes: one color per cabinet works out of the box'
+  inserts: ['for topper and belly_glass: cover-crop insert to quad aspect, optional glass finish (inner edge shadow 26px@1088w, rounded 20px corners,
+      faint diagonal gloss)', 'warp with the 4-corner homography at 4x supersample, downsample premultiplied, alpha_over onto the recolored base']
+  reel_window: engine draws N reels x 3 rows into the reel_window quad (flat ~760x560 texture warped like the inserts); payline in the LED color
+  screen_spill_optional: soft glow of the game color around each glass quad (blur ~4.5px at 1x, 0.35-0.5 alpha, clipped to base alpha)
+  order: [base, body tint, led tint, screen spill (optional), topper insert, reel window, belly insert]
+  guarantee: 'pixels with body_mask.a == 0 and led_mask.a == 0 are byte-identical to base (all brass checked: 0 changed px in every combo)'
+defaults: {body: null, body_note: null = painted navy, led: '#bee1ff'}
+recolor_examples:
+  burgundy_gold: {body: '#6e1628', led: '#ffbe3c'}
+  emerald_mint: {body: '#147846', led: '#8cffc8'}
+  cream_ivory_cobalt: {body: '#ece2c8', led: '#285aff'}
+  charcoal_magenta: {body: '#34343a', led: '#ff28c8'}
+games:
+  dolphin-reef: {reels: 5, rows: 3, body: '#0e4458', led: '#28e6f0', screen_spill: '#28dceb', topper_insert: inserts/dolphin-reef_topper.png,
+    belly_insert: inserts/dolphin-reef_belly.png}
+  night-market: {reels: 6, rows: 3, body: '#401e54', led: '#ff8c28', screen_spill: '#ff7828', topper_insert: inserts/night-market_topper.png,
+    belly_insert: inserts/night-market_belly.png}
+  hot-dog-jackpot: {reels: 3, rows: 3, body: '#841818', led: '#ffd428', screen_spill: '#ffbe28', topper_insert: inserts/hot-dog-jackpot_topper.png,
+    belly_insert: inserts/hot-dog-jackpot_belly.png}
+  dust-archive: {reels: 4, rows: 3, body: '#543c28', led: '#6ed7c8', screen_spill: '#ffaf50', topper_insert: inserts/dust-archive_topper.png,
+    belly_insert: inserts/dust-archive_belly.png}

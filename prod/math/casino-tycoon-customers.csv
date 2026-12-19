@@ -1,0 +1,7 @@
+Archetype,Daily Share,Preferred Theme,Preferred Theme 2,Preferred Reels,Preferred Vol,Avg Bet,Base Spins,Match Bonus Spins,Bankroll,Patience,Special Effect
+Grandma,38%,Fruit,,3-Reel,Low,0.50,220,80,40,4,Loyal regular: returns the next day if her last session matched her wants.
+Tourist,34%,Ocean,Adventure,5-Reel,Med,1.00,120,50,80,2,Trend follower: moves toward whatever theme the newsletter says is popular.
+High Roller,14%,Luxury,Gems,6-Reel,High,5.00,90,40,600,3,Big bets: only sits at machines with an average bet of $1.50 or more.
+Whale,6%,Horror,Luxury,6-Reel,High,15.00,70,30,5000,2,Jackpot hunter: a big win keeps the Whale on the floor for extra sessions.
+Influencer,8%,Food,,3-Reel,Med-High,1.50,100,60,150,3,Trend setter: posts about the machine played; that theme's pull rises for the next 2 days.
+Total,=SUM(B2:B6),,,,,"=ROUND(AVERAGE(G2:G6),2)","=ROUND(AVERAGE(H2:H6),0)","=ROUND(AVERAGE(I2:I6),0)",,,

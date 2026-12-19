@@ -1,0 +1,45 @@
+Tag Type,Tag,Base Demand,Trend Swing,Dev Cost Mult,Notes
+Theme,Animals,100,15%,1.00,"Casino City #1 by game count (3,421). SlotCatalog 2,500+ animal titles. US player vote 10.3% (Gambino). Cats, dolphins, buffalo, wolves."
+Theme,Fruit,95,10%,0.90,"Classic fruit and retro slots. Casino City Classic Slots #2, Fruit/Vegetables #3, Retro #18. SlotsRank 2025: Retro led content share (5.84%). UKGC: 64% of online players played fruit slots."
+Theme,Luxury,85,15%,1.10,"Gold, money, Vegas glamour. Casino City Gold #4, Luxury #15, Money #23. SlotCatalog 2,222 money-themed games. SlotsRank 2025: Gold had the strongest per-title pull."
+Theme,Asian,85,15%,1.05,"Asian / Oriental luck and prosperity (dragons, coins, lanterns). Casino City Asian #5, Chinese #13, Dragons #26. SlotsRank 2025: Orient/Oriental #2 (3.69%)."
+Theme,Egypt,85,10%,1.05,"Ancient Egypt. SlotCatalog about 1,883 Egyptian titles; SlotsTemple 726. Book of Dead, Book of Ra, Cleopatra."
+Theme,Fantasy,75,15%,1.10,"Fantasy worlds, fairy tales, enchanted gardens. Casino City Fantasy #10. European Gaming 2026 top-10 list."
+Theme,Adventure,75,15%,1.05,"Exploration, treasure hunts, lost civilizations. Casino City Adventure #11, Treasure #12. US #3 at 14.7% (gambling.com)."
+Theme,Mythology,75,10%,1.05,"Greek and ancient-world gods (mythology outside Egypt). Casino City Greek Mythology #36. Ace Alliance x SlotCatalog: Greek, Egyptian, Norse mythology about 7% of all slots. US Ancient World & Mythology 14.9%."
+Theme,Gems,70,10%,0.95,"Jewels, diamonds, gems. Casino City Jewels #17, Diamonds #22. St8 2026 lists gems among the classic lobby staples."
+Theme,Magic,65,15%,1.05,"Magic, wizards, witches, genies. Casino City Magic #16, Mystic #14, Witches & Wizards #50."
+Theme,Food,60,25%,0.95,"Food, candy, sweets, drinks. Casino City Food #21, Candy #72. Sweet Bonanza and Sugar Rush are global top-10 titles."
+Theme,Ocean,55,20%,1.00,"Ocean, underwater, sea life, reefs. Casino City Ocean #28, Underwater #47. US top 20 (gambling.com #14)."
+Theme,Crime,50,15%,1.05,"Crime, heists, gangsters, mob. Casino City Crime #30, Gangster #132."
+Theme,Horror,50,20%,1.05,"Horror, spooky, Halloween, vampires, monsters. Casino City Spooky #31, Monster #39, Halloween #104. European Gaming: horror ranks 26th among SlotCatalog themes."
+Theme,Fishing,50,20%,1.00,"Fishing. Casino City Fish #37, Fishing #94. Big Bass series leads the UK charts; online-slot.co.uk top-10 theme."
+Theme,Space,50,15%,1.05,"Space, sci-fi, aliens. Casino City Sci-Fi #33, Space #42. Starburst. US top 20 Sci-Fi (gambling.com #18)."
+Theme,Jungle,45,15%,1.00,"Jungle expeditions and jungle wildlife. Casino City Jungle #41. VegasSlotsOnline theme category."
+Theme,Christmas,45,40%,1.00,"Christmas and winter holidays. Casino City Christmas #44. SlotsRank 2025: #3 by content share (2.79%) from only 15 games. Seasonal."
+Theme,Wild West,45,15%,1.05,"Wild West, cowboys, outlaws. Casino City Wild West #45; SlotCatalog 922 Wild West games. online-slot.co.uk top-10 theme."
+Theme,Sports,40,20%,1.05,"Sports. Casino City Sports #43. US top 5 (gambling.com #5)."
+Theme,Pirates,40,15%,1.05,"Pirates and pirate treasure. Casino City Pirates #51. VegasSlotsOnline theme category."
+Theme,Irish,40,15%,1.00,"Irish luck, leprechauns, pots of gold. Casino City Irish #52, Leprechauns #76. Rainbow Riches."
+Theme,Cats,35,25%,1.00,"Cat slots, a subset of Animals. Casino City Cats #78 (312 games). IGT Cats and Kitty Glitter. Kept separate so Food + Cats combos work."
+Theme,Vikings,35,10%,1.05,"Vikings and Norse sagas. Casino City Vikings #102, Norse Mythology #96. US top 20 (gambling.com #13)."
+Theme,Aztec,35,10%,1.05,"Aztec and Mayan temples, lost gold. Casino City Aztecs #109, Mayan #158. US top 20 (gambling.com #16)."
+Mechanic,Free Spins,70,10%,1.00,Most common bonus feature.
+Mechanic,Hold & Spin,70,15%,1.10,"Cash coins / locking coins and respins (Hold and Win)."
+Mechanic,Three-Pot,65,20%,1.15,"Three-pot collection mechanic (filling pots above the reels for combined bonus triggers)."
+Mechanic,Cascading,60,15%,1.10,"Winning symbols disappear and new ones fall (cascades, tumbles, avalanches)."
+Mechanic,Expanding Wilds,55,10%,1.05,Wilds that grow to cover a reel.
+Mechanic,Multipliers,65,15%,1.10,Win multipliers.
+Mechanic,Sticky Wilds,45,10%,1.05,Wilds that stay in place for several spins.
+Mechanic,Pick Bonus,45,10%,1.00,Pick-and-reveal bonus round.
+Mechanic,Ways / Megaways,60,10%,1.10,"Ways-to-win instead of fixed paylines."
+Mechanic,Progressive,50,10%,1.25,Progressive jackpot.
+Mechanic,Wilds,50,5%,1.00,"Plain wild symbols. Kept from the starter catalog (Static Hour, Dolphin Reef)."
+Reels,3-Reel,60,10%,0.90,"Classic 3-reel layout. Grandma favorite."
+Reels,5-Reel,80,5%,1.00,Standard video slot layout.
+Reels,6-Reel,45,10%,1.15,Wider 6-reel layout.
+Reels,Cluster,45,15%,1.15,"Cluster-pays grid. Night Market pays in clusters."
+Cabinet,Upright,70,5%,1.00,Standard standing cabinet.
+Cabinet,Slant-Top,50,5%,1.00,Slanted-top cabinet.
+Cabinet,Curved,45,10%,1.20,Curved-screen cabinet.
+Cabinet,Bar-Top,35,5%,0.90,Small bar-top cabinet.

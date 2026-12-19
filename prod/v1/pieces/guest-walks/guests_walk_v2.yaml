@@ -1,0 +1,82 @@
+# Casino Tycoon - Operator Demo v1 - guest walk cycles v2 (all 5 guests, 4-frame full-body)
+# Staged only; live v1/pieces/ untouched until development wires the 4-frame cycle into elle.cty.
+frame_size: 256x512
+sheet_size: 1024x2048
+grid: 4x4
+columns: [f0, f1, f2, f3]
+row_order: [se, sw, nw, ne]
+cycle_order: [0, 1, 2, 3]
+frame_ms: 150
+fps: 6.67
+foot_pivot: {x: 128, y: 506}
+tile_diamond: {w: 224, h: 100, edge_deg: 24.06, live: 112x50}
+mirroring: {sw: flip of se about x=128, nw: flip of ne about x=128}
+phases: {f0: contact A, f1: passing A, f2: contact B, f3: passing B}
+pivot_note: one shared transform per direction (natural torso bob preserved); lowest shoe of the cycle sits on y=506, the other lane foot may sit a few px higher
+build: full-body frames sampled from one continuous image-to-video walk-in-place take per direction, chroma-keyed and scaled; no leg splicing
+guests:
+  - id: tourist
+    name: Tourist
+    sheet: tourist_v2_walk_sheet.png
+    frames_glob: frames/tourist_{se,sw,nw,ne}_f{0,1,2,3}.png
+    cycle_order: [0, 1, 2, 3]
+    frame_ms: 150
+    foot_pivot: {x: 128, y: 506}
+    sprite_height_px: 285
+    bboxes:
+      se: [[42, 229, 188, 497], [70, 221, 183, 497], [49, 227, 185, 506], [79, 222, 187, 506]]
+      sw: [[67, 229, 213, 497], [72, 221, 185, 497], [70, 227, 206, 506], [68, 222, 176, 506]]
+      nw: [[76, 221, 191, 498], [67, 216, 178, 501], [59, 222, 189, 506], [78, 215, 186, 496]]
+      ne: [[64, 221, 179, 498], [77, 216, 188, 501], [66, 222, 196, 506], [69, 215, 177, 496]]
+  - id: grandma
+    name: Grandma
+    sheet: grandma_v2_walk_sheet.png
+    frames_glob: frames/grandma_{se,sw,nw,ne}_f{0,1,2,3}.png
+    cycle_order: [0, 1, 2, 3]
+    frame_ms: 150
+    foot_pivot: {x: 128, y: 506}
+    sprite_height_px: 246
+    bboxes:
+      se: [[74, 262, 207, 505], [78, 255, 193, 502], [76, 260, 189, 498], [80, 252, 200, 494]]
+      sw: [[48, 262, 181, 505], [62, 255, 177, 502], [66, 260, 179, 498], [55, 252, 175, 494]]
+      nw: [[74, 263, 185, 498], [73, 255, 179, 500], [73, 263, 185, 506], [75, 255, 185, 492]]
+      ne: [[70, 263, 181, 498], [76, 255, 182, 500], [70, 263, 182, 506], [70, 255, 180, 492]]
+  - id: influencer
+    name: Influencer
+    sheet: influencer_v2_walk_sheet.png
+    frames_glob: frames/influencer_{se,sw,nw,ne}_f{0,1,2,3}.png
+    cycle_order: [0, 1, 2, 3]
+    frame_ms: 150
+    foot_pivot: {x: 128, y: 506}
+    sprite_height_px: 301
+    bboxes:
+      se: [[53, 209, 195, 505], [78, 200, 194, 491], [69, 208, 194, 496], [70, 204, 193, 496]]
+      sw: [[60, 209, 202, 505], [61, 200, 177, 491], [61, 208, 186, 496], [62, 204, 185, 496]]
+      nw: [[63, 218, 186, 504], [63, 208, 174, 494], [67, 217, 190, 505], [63, 210, 181, 493]]
+      ne: [[69, 218, 192, 504], [81, 208, 192, 494], [65, 217, 188, 505], [74, 210, 192, 493]]
+  - id: high-roller
+    name: High Roller
+    sheet: high-roller_v2_walk_sheet.png
+    frames_glob: frames/high-roller_{se,sw,nw,ne}_f{0,1,2,3}.png
+    cycle_order: [0, 1, 2, 3]
+    frame_ms: 150
+    foot_pivot: {x: 128, y: 506}
+    sprite_height_px: 300
+    bboxes:
+      se: [[54, 212, 185, 500], [71, 204, 174, 492], [71, 212, 176, 506], [73, 205, 179, 502]]
+      sw: [[70, 212, 201, 500], [81, 204, 184, 492], [79, 212, 184, 506], [76, 205, 182, 502]]
+      nw: [[64, 215, 178, 506], [66, 209, 173, 491], [54, 211, 173, 502], [67, 212, 180, 499]]
+      ne: [[77, 215, 191, 506], [82, 209, 189, 491], [82, 211, 201, 502], [75, 212, 188, 499]]
+  - id: whale
+    name: Whale
+    sheet: whale_v2_walk_sheet.png
+    frames_glob: frames/whale_{se,sw,nw,ne}_f{0,1,2,3}.png
+    cycle_order: [0, 1, 2, 3]
+    frame_ms: 150
+    foot_pivot: {x: 128, y: 506}
+    sprite_height_px: 307
+    bboxes:
+      se: [[26, 200, 229, 505], [48, 190, 199, 492], [35, 199, 205, 495], [11, 190, 206, 489]]
+      sw: [[26, 200, 229, 505], [56, 190, 207, 492], [50, 199, 220, 495], [49, 190, 244, 489]]
+      nw: [[52, 189, 192, 506], [26, 185, 195, 489], [26, 190, 208, 497], [54, 184, 188, 479]]
+      ne: [[63, 189, 203, 506], [60, 185, 229, 489], [47, 190, 229, 497], [67, 184, 201, 479]]

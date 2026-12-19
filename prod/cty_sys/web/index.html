@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Casino Tycoon — Operator Demo v1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/web/app.css">
+<link rel="stylesheet" href="/web/landscape.css">
+<script src="http://127.0.0.1:43170/skins/dsc-load.js" data-rom="elle.cty" data-pick></script>
+</head>
+<body class="cty-landscape">
+<!-- DSC ROM frame: follows the OS theme -->
+<header class="dex-shell" data-deck-chrome data-deck-drag data-deck-drag-root data-deck-controls="min,max,close">
+  <span class="dex-shell-spine" aria-hidden="true"></span>
+  <span class="chip dex-shell-chip" data-deck-menu title="elle.cty · Menu">CTY</span>
+  <b class="dex-shell-mark" data-shell-stamp="CASINO TYCOON">Casino Tycoon</b>
+  <span class="cty-shell-spacer"></span>
+  <span class="dex-shell-tape" aria-hidden="true"></span>
+  <div data-deck-window-controls></div>
+</header>
+<div id="stage">
+<header id="topbar">
+  <button id="btn-casino" class="casino-btn" hidden title="Casino &amp; Rivals: your standing against the rival houses">
+    <small class="casino-kicker">CASINO</small>
+    <span id="casino-name" class="casino-name">Casino Tycoon</span>
+  </button>
+  <div class="top-center">
+    <span class="top-stat pill-stat"><img src="/pieces/ui_icon-cash.png" alt=""><b id="bankroll" class="num">$48,200</b></span>
+    <span class="top-stat pill-stat"><img src="/pieces/ui_icon-week.png" alt=""><b id="daylabel">Day 1</b></span>
+  </div>
+  <div class="top-right">
+    <button id="btn-save" class="btn sec small save-btn" hidden title="Save this casino now (writes its YAML save)"><img src="/web/icons/save-disk.svg" alt="">SAVE<span id="save-stamp" class="save-stamp"></span></button>
+    <button id="btn-menu" class="btn sec small" hidden title="Home: switch casinos, open a new one or load a save">⌂ Home · Casinos</button>
+  </div>
+</header>
+
+<!-- SETUP -->
+<section id="setup" class="screen">
+  <div class="setup-card panel accent">
+    <div class="setup-grid">
+      <div class="setup-col">
+        <div class="setup-kicker">CASINO TYCOON · OPERATOR DEMO</div>
+        <h1>Open a casino</h1>
+        <p class="muted">You run the house. Buy cabinets from AI providers, lay out the floor, set RTP, and read the numbers. You never spin the reels.</p>
+        <label>Casino name<input id="in-name" type="text" maxlength="40" placeholder="The Velvet Moon" value=""></label>
+        <label>Seed <span class="muted">(optional, same seed = same days)</span><input id="in-seed" type="text" maxlength="24" placeholder="random"></label>
+        <div class="diff-block">
+          <span class="diff-lbl">Starting bankroll (difficulty)</span>
+          <div class="diff-row" id="diff-row" role="radiogroup" aria-label="Difficulty">
+            <button type="button" class="diff-btn" data-diff="easy" data-cash="75000"><b>Easy</b><span>$75,000</span></button>
+            <button type="button" class="diff-btn on" data-diff="medium" data-cash="48200"><b>Medium</b><span>$48,200</span></button>
+            <button type="button" class="diff-btn" data-diff="hard" data-cash="25000"><b>Hard</b><span>$25,000</span></button>
+          </div>
+        </div>
+        <div class="start-row">
+          <span class="top-stat pill-stat"><img src="/pieces/ui_icon-cash.png" alt=""><b id="setup-start-cash" class="num">$48,200</b> <span class="muted">starting bankroll</span></span>
+          <button id="btn-new" class="btn pri">Open casino</button>
+        </div>
+      </div>
+      <div class="setup-col setup-saves-col">
+        <h2>Load a save</h2>
+        <div id="save-list" class="save-list"><p class="muted">No saves yet.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FLOOR -->
+<section id="floor-screen" class="screen" hidden>
+  <div id="floor-wrap"><div id="floor"></div></div>
+
+  <!-- Edit/Build top bar (replaces #topbar when in Edit/Build mode) -->
+  <div id="cz-banner" class="panel cz-banner" hidden></div>
+
+  <!-- Collapsible Floor Stats drawer (opened by Floor stats icon in Play mode) -->
+  <aside id="floor-stats" class="panel" hidden>
+    <div class="fs-head">
+      <h3>FLOOR STATS</h3>
+      <button type="button" id="btn-close-stats" class="btn sec small" title="Hide floor stats">✕</button>
+    </div>
+    <dl>
+      <dt>Machines</dt><dd id="st-machines">0</dd>
+      <dt>Open tiles</dt><dd id="st-open">0</dd>
+      <dt>Daily upkeep</dt><dd id="st-upkeep">$0</dd>
+      <dt>Guests yesterday</dt><dd id="st-guests">–</dd>
+      <dt>Floor size</dt><dd id="st-size">9 × 7</dd>
+    </dl>
+    <div id="gains" class="gains idle">
+      <div class="gains-head"><span id="gains-title">NO DAY RUN YET</span><i id="gains-dot" class="live-dot"></i></div>
+      <dl>
+        <dt>Net Win</dt><dd id="lg-net">$0</dd>
+        <dt>Coin-In</dt><dd id="lg-coin">$0</dd>
+        <dt>Spins</dt><dd id="lg-spins">0</dd>
+        <dt>Hold %</dt><dd id="lg-hold">—</dd>
+        <dt>Active Players</dt><dd id="lg-active">0</dd>
+      </dl>
+    </div>
+    <div id="trend-box"></div>
+  </aside>
+
+  <!-- Unified right-side Build / Inspector panel (only shown in Edit/Build mode) -->
+  <aside id="side" class="panel" hidden></aside>
+
+  <!-- Play mode bottom-left icon buttons -->
+  <div id="play-left-icons" class="edge-icons left-icons">
+    <button type="button" class="ib" id="btn-play-buy" title="Buy a new machine (opens Store in Edit / Build)">
+      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M3 4h2.2l2.2 11h10.8l2-8H6.4"/></svg></span>
+      <span class="cap">Buy a new<br>machine</span>
+    </button>
+    <button type="button" class="ib" id="btn-play-stored" title="Get a cabinet from your stored cabinets">
+      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M9 14h6"/><circle cx="12" cy="7" r="1"/></svg><span id="store-count" class="ib-badge" hidden></span></span>
+      <span class="cap">Get one from<br>my cabinets</span>
+    </button>
+    <button type="button" class="ib" id="btn-customize" data-tool="customize" title="Edit / Build: store, stored cabinets, move, rotate, bets, look, carpet &amp; floor size">
+      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5 5a1.5 1.5 0 0 0 2.1 2.1l5-5a4 4 0 0 0 5.4-5.4l-2.2 2.2-2.1-2.1z"/></svg></span>
+      <span class="cap">Edit / Build</span>
+    </button>
+  </div>
+
+  <!-- Play mode right-edge icon buttons -->
+  <div id="play-right-icons" class="edge-icons right-icons">
+    <button type="button" class="ib" id="btn-kpi" title="KPI Review: slot portfolio performance and P&amp;L">
+      <span class="b"><img src="/pieces/ui_icon-week.png" alt=""></span>
+      <span class="cap">KPI Review</span>
+    </button>
+    <button type="button" class="ib" id="btn-news" title="Industry Newsletter &amp; trends">
+      <span class="b"><img src="/pieces/ui_icon-promos.png" alt=""></span>
+      <span class="cap">Newsletter</span>
+    </button>
+    <button type="button" class="ib" id="btn-floor-stats" title="Toggle Floor stats, live gains and trending themes">
+      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="7" rx=".6"/><rect x="11" y="7" width="3" height="11" rx=".6"/><rect x="16" y="13" width="3" height="5" rx=".6"/></svg></span>
+      <span class="cap">Floor stats</span>
+    </button>
+  </div>
+
+  <!-- Bottom-right Zoom & Pan control -->
+  <div id="zoom-pan" class="zoom-pan">
+    <div class="zp-stack panel">
+      <button type="button" id="btn-zoom-in" title="Zoom in (+)">+</button>
+      <button type="button" id="btn-zoom-out" title="Zoom out (−)">−</button>
+      <button type="button" id="btn-zoom-reset" title="Reset view (drag floor to pan)"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button>
+    </div>
+    <span class="cap">Zoom · pan</span>
+  </div>
+
+  <!-- Bottom-center Play HUD (day clock, counts, speed, Run day / Finish day) -->
+  <div id="run-hud" class="panel">
+    <div class="hud-clock"><span id="hud-day">DAY 1</span><b id="hud-time">Ready</b></div>
+    <div class="hud-counts"><span>In <b id="hud-in">0</b></span><span>Playing <b id="hud-play">0</b></span><span>Walked <b id="hud-walk">0</b></span></div>
+    <div class="hud-speed">
+      <button type="button" class="btn sec small speed on" data-speed="1">1×</button>
+      <button type="button" class="btn sec small speed" data-speed="2">2×</button>
+      <button type="button" class="btn sec small speed" data-speed="4">4×</button>
+      <button type="button" id="btn-run" class="btn pri small">Run Day 1</button>
+      <button type="button" id="btn-finish" class="btn pri small" hidden>Finish day</button>
+    </div>
+  </div>
+</section>
+
+<!-- KPI REVIEW -->
+<section id="kpi-screen" class="screen" hidden>
+  <div class="kpi-head">
+    <div class="kpi-title-group">
+      <h1>KPI REVIEW</h1>
+      <span class="kpi-sub">Slot portfolio</span>
+      <span class="day-nav">
+        <button type="button" id="kpi-prev" class="btn sec small" title="Previous day">◀</button>
+        <span id="kpi-daylabel" class="kpi-day-pill">Day 1</span>
+        <button type="button" id="kpi-next" class="btn sec small" title="Next day">▶</button>
+      </span>
+    </div>
+    <div class="kpi-actions">
+      <button type="button" id="btn-export" class="btn pri small">EXPORT cc.sht CSV</button>
+      <button type="button" id="btn-kpi-news" class="btn sec small" hidden>READ NEWSLETTER</button>
+      <button type="button" id="btn-back" class="btn sec small">BACK TO FLOOR</button>
+    </div>
+    <div class="filters">
+      <button type="button" class="filter on" data-filter="all">All</button>
+      <button type="button" class="filter" data-filter="well">Doing well</button>
+      <button type="button" class="filter" data-filter="under">Underperforming</button>
+      <button type="button" class="filter" data-filter="new">New</button>
+    </div>
+  </div>
+  <div id="kpi-tiles" class="tiles"></div>
+  <div class="panel table-panel"><table id="kpi-table"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <div class="panel" id="kpi-players"></div>
+  <div class="kpi-bottom">
+    <div class="panel" id="kpi-share"></div>
+    <div class="panel" id="kpi-pnl"></div>
+    <div class="panel accent" id="kpi-notes"></div>
+  </div>
+</section>
+
+<!-- MODALS -->
+<div id="modal" class="modal" hidden><div class="modal-card panel accent" id="modal-card"></div></div>
+</div>
+<div id="ctx" class="ctx" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="/web/icons.js"></script>
+<script src="/web/modular.js"></script>
+<script src="/web/app.js"></script>
+</body>
+</html>

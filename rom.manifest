@@ -1,0 +1,19 @@
+{
+  "title": "Casino Tycoon",
+  "sku": "elle.cty",
+  "id": "elle.cty",
+  "profile": "desk",
+  "width": 1280,
+  "height": 800,
+  "debug": false,
+  "port": 43420,
+  "spawn": [
+    "python",
+    "prod\\cty_sys\\server.py"
+  ],
+  "health": "http://127.0.0.1:43420/api/health",
+  "description": "Run a casino floor: buy, place and rotate cabinets, set RTP and bets, run the day, read the KPIs.",
+  "producer_id": "elle",
+  "producer": "ELLE",
+  "producer_chip": "elle"
+}

@@ -1,0 +1,352 @@
+/* Casino Tycoon UI theme, from the approved visual design (v1/work/ui-looks):
+     body.theme-vegas-bakelite Look C: Mid-Century Vegas Neon & Bakelite (the one look)
+   Skins only: every panel keeps its 16px frame width and every button its border width, so the floor fit, hit-testing and
+   test hooks stay where they were. Fonts and textures are bundled (web/fonts, web/themes/tex): nothing loads from the internet. */
+
+@font-face { font-family: "Righteous"; src: url("fonts/Righteous-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Yellowtail"; src: url("fonts/Yellowtail-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-VariableFont_wght.ttf") format("truetype"); font-weight: 400 900; }
+
+/* ---------------------------------------------------------------- shared theme pieces */
+#title-mark { display: none; }
+body[class*="theme-"] #topbar .wordmark { display: none; }
+body[class*="theme-"] #title-mark { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; flex: none; }
+#casino-name:empty { display: none; }
+.theme-badge { display: inline-block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px; margin-left: 6px; vertical-align: 2px; line-height: 1; white-space: nowrap; }
+.theme-badge[data-theme="vegas-bakelite"] { background: radial-gradient(ellipse at 50% 0%,#4fd6cc,#1f9e9e 80%); color: #fff; font-family: Righteous, sans-serif; border-radius: 9px;
+  box-shadow: 0 0 0 1.5px #c4ccd0, 0 0 0 2.5px #4d585e; text-shadow: 0 1px 0 rgba(0,0,0,.35); }
+
+/* ====================================================================================================== VEGAS BAKELITE */
+body.theme-vegas-bakelite {
+  --chrome: linear-gradient(135deg,#ffffff 0%,#aab4ba 18%,#f6f9fa 36%,#7b868d 55%,#e9eef0 74%,#9aa5ab 100%);
+  --screw: radial-gradient(circle at 35% 30%,#fff,#9aa5ab 55%,#4b555b);
+  --tq: url("themes/tex/n_fine.png"), url("themes/tex/n_blotch.png"), radial-gradient(ellipse at 30% 0%,#4fd6cc,#1f9e9e 70%);
+  --co: url("themes/tex/n_fine.png"), url("themes/tex/n_blotch.png"), radial-gradient(ellipse at 30% 0%,#ff9d86,#e5625a 72%);
+  --plate: url("themes/tex/n_paper.png"), #f7ecd0;
+  --platef: url("themes/tex/n_paper.png"), linear-gradient(#f7ecd0, #f7ecd0);
+  --nixbg: linear-gradient(#1b0d07, #080302);
+  --nix: 0 0 2px #ff9a1a, 0 0 7px #ff7a00, 0 0 14px rgba(255,100,0,.6);
+  --bk: radial-gradient(ellipse at 50% 12%,#fffdf0 0%,#f6e9c4 30%,#e0cf9a 70%,#c1ad74 100%);
+  --bkring: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, 0 3px 0 3px #7b868d, 0 5px 6px 3px rgba(0,0,0,.4);
+  --vink: #0b3a44; --vred: #a8281c;
+  font-family: Righteous, Inter, sans-serif;
+}
+body.theme-vegas-bakelite :is(h1, h2, h3, .btn, .tool, .casino-name, .top-stat, .setup-card label, .irow > span:first-child, .reelbtns span, .stile h4, #kpi-table th, .news-head, .trend-card .theme, .ctx-title,
+  .ctx-item, .gains-head, .um-facts b, .um-live, .um-table th, .um-hist th, .um-sec, .look-head span, .look-row label, .collide-name, .store-item b, .cat-item .nm, .cat-item .price, .save-row b, .hud-counts,
+  .um-head h1, .um-head h1 small, .hud-clock span) { font-family: Righteous, sans-serif; font-weight: 400; }
+body.theme-vegas-bakelite :is(.hud-clock b, .gains dd, .rtp-top b, .stile .big, .top-stat b) { font-family: Orbitron, monospace; font-weight: 700; }
+
+/* backdrop: midnight teal, starburst, atomic sparkles */
+body.theme-vegas-bakelite, body.theme-vegas-bakelite :is(#floor-screen, #kpi-screen, #setup) {
+  background: radial-gradient(ellipse 60% 50% at 50% 52%, rgba(255,170,90,.24), rgba(255,120,80,0) 72%),
+    repeating-conic-gradient(from 7deg at 50% 52%, rgba(255,196,120,.09) 0deg 3deg, rgba(255,196,120,0) 3deg 10deg),
+    radial-gradient(ellipse 80% 75% at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%),
+    ATOMIC_SVG, linear-gradient(#08323f, #05202a);
+}
+
+/* frames: brushed chrome trim with screws around Formica */
+body.theme-vegas-bakelite :is(.panel, .stile) {
+  border-image: none; border-color: transparent; border-radius: 24px;
+  --fill: var(--tq);
+  background:
+    var(--screw) left 18px top 4px / 8px 8px no-repeat border-box, var(--screw) right 18px top 4px / 8px 8px no-repeat border-box,
+    var(--screw) left 18px bottom 4px / 8px 8px no-repeat border-box, var(--screw) right 18px bottom 4px / 8px 8px no-repeat border-box,
+    var(--fill) padding-box,
+    url("themes/tex/n_brushed.png") border-box, var(--chrome) border-box;
+  box-shadow: 0 6px 14px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(40,50,56,.55), inset 0 3px 8px rgba(0,0,0,.28);
+  --text: #0b3a44; --muted: #1f5560; --amber: #a8281c; --panel2: rgba(255,250,235,.55); --line: #5aa9a6; --green: #136b33; --red: #a8281c;
+  color: var(--text);
+}
+body.theme-vegas-bakelite :is(#side, #kpi-notes) { --fill: var(--co); --muted: #4a1a12; --line: #b4483c; --text: #2b0d08; }
+body.theme-vegas-bakelite #run-hud { --fill: url("themes/tex/n_fine.png"), linear-gradient(#0e3a45, #08262e); --text: #f7ecd0; --muted: #a6d8d3; }
+body.theme-vegas-bakelite #side::-webkit-scrollbar, body.theme-vegas-bakelite .modal-card::-webkit-scrollbar { width: 10px; }
+body.theme-vegas-bakelite #side::-webkit-scrollbar-thumb, body.theme-vegas-bakelite .modal-card::-webkit-scrollbar-thumb { background: var(--bk); border-radius: 6px; box-shadow: inset 0 0 0 1px #7b868d; }
+body.theme-vegas-bakelite #side::-webkit-scrollbar-track, body.theme-vegas-bakelite .modal-card::-webkit-scrollbar-track { background: rgba(0,0,0,.15); border-radius: 6px; }
+
+/* neon script titles */
+body.theme-vegas-bakelite :is(#floor-stats h3, #side h3, .kpi-bottom h3, .setup-card h1, .modal-card h1, .confirm h1, .kpi-head h1, .insp-head h2) {
+  font-family: Yellowtail, cursive; font-weight: 400; text-transform: none; letter-spacing: .01em; color: #fff;
+  text-shadow: 0 0 2px #fff, 0 0 6px #19f0dc, 0 0 13px #00d6c4, 0 0 22px #00b3a4;
+}
+body.theme-vegas-bakelite :is(#floor-stats h3, #side h3, .kpi-bottom h3) { font-size: 27px; text-align: center; line-height: 1.05; margin-bottom: 4px; }
+body.theme-vegas-bakelite :is(#side h3, .insp-head h2, #kpi-notes h3) { text-shadow: 0 0 2px #fff, 0 0 6px #ff5a8a, 0 0 13px #ff2f6e, 0 0 22px #ff2f6e; }
+body.theme-vegas-bakelite .insp-head h2 { font-size: 27px; line-height: 1.1; }
+body.theme-vegas-bakelite :is(.setup-card h1, .kpi-head h1) { font-size: 40px; text-shadow: 0 0 2px #fff, 0 0 8px #ff5a8a, 0 0 16px #ff2f6e, 0 0 30px #ff2f6e; }
+body.theme-vegas-bakelite :is(.modal-card h1, .confirm h1) { font-size: 34px; }
+body.theme-vegas-bakelite :is(.setup-card h2, .modal-card h2) { color: var(--vink); font-size: 17px; letter-spacing: .06em; }
+
+/* Bakelite buttons and toggles */
+body.theme-vegas-bakelite :is(.btn, .tool) {
+  border-image: none; border-color: transparent; background: var(--bk) border-box; color: var(--vink); border-radius: 14px;
+  box-shadow: var(--bkring); text-shadow: 0 1px 0 rgba(255,255,255,.6); letter-spacing: .04em; font-size: 15px;
+  transition: transform .06s, box-shadow .06s;
+}
+body.theme-vegas-bakelite .tool { font-size: 14px; }
+body.theme-vegas-bakelite .btn.small { font-size: 13px; border-radius: 11px; }
+body.theme-vegas-bakelite .btn.pri { background: radial-gradient(ellipse at 50% 12%, #ffc3b8 0%, #ff8a7a 35%, #ff6f60 60%, #c8463a 100%) border-box; color: #fff; text-shadow: 0 1px 0 rgba(90,10,0,.55); }
+body.theme-vegas-bakelite :is(.tool.on, .speed.on) { transform: translateY(2px); box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, 0 1px 0 3px #7b868d; }
+body.theme-vegas-bakelite .tool.on { background: radial-gradient(ellipse at 50% 12%, #c6fff6 0%, #6fe6d8 35%, #46d6c6 60%, #1f9e9e 100%) border-box; }
+body.theme-vegas-bakelite .speed.on { background: radial-gradient(ellipse at 50% 12%, #ffc3b8 0%, #ff8a7a 35%, #ff6f60 60%, #c8463a 100%) border-box; color: #fff; text-shadow: 0 1px 0 rgba(90,10,0,.55); }
+body.theme-vegas-bakelite :is(.btn, .tool):not(:disabled):active { transform: translateY(3px); box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a; }
+body.theme-vegas-bakelite :is(.look-head .btn, .look-row.art .btn) { font-size: 11.5px; letter-spacing: .02em; }
+body.theme-vegas-bakelite .hud-speed .speed { border-radius: 50%; min-width: 40px; }
+body.theme-vegas-bakelite .tool img, body.theme-vegas-bakelite .top-stat img { filter: saturate(.4) brightness(.55) sepia(.5) hue-rotate(140deg); }
+
+/* top bar: chrome rail, neon sign, marquee plate, nixie bankroll */
+body.theme-vegas-bakelite #topbar { background: url("themes/tex/n_brushed.png"), linear-gradient(#f4f7f8, #c3cbcf 55%, #9aa5ab); box-shadow: inset 0 -2px 0 #59646a, inset 0 1px 0 #fff, 0 3px 8px rgba(0,0,0,.55); gap: 10px; }
+body.theme-vegas-bakelite #title-mark { height: 42px; padding: 0 14px; background: linear-gradient(#25101a, #12070c); border-radius: 12px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, inset 0 0 12px rgba(255,47,110,.25); }
+body.theme-vegas-bakelite #title-mark b { font: 400 23px/1 Yellowtail, cursive; color: #fff; text-shadow: 0 0 3px #fff, 0 0 8px #ff5a8a, 0 0 16px #ff2f6e, 0 0 30px #ff2f6e; }
+body.theme-vegas-bakelite #title-mark small { font: 8.5px/1.3 Righteous, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: #ffb8cc; }
+body.theme-vegas-bakelite #casino-name { display: block; text-align: center; text-overflow: ellipsis; height: 40px; line-height: 40px; padding: 0 16px; min-width: 0;
+  background: var(--plate); color: var(--vink); font-size: 18px; border-radius: 10px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, inset 0 0 10px rgba(160,110,40,.35);
+  white-space: nowrap; overflow: hidden; max-width: 34vw; }
+body.theme-vegas-bakelite #btn-casino { min-width: 0; flex: 0 1 auto; }
+body.theme-vegas-bakelite .top-right { flex: none; }
+body.theme-vegas-bakelite .top-stat { white-space: nowrap; }
+body.theme-vegas-bakelite .top-stat .muted { color: #f7ecd0; opacity: 1; }
+body.theme-vegas-bakelite .top-right { gap: 12px; }
+body.theme-vegas-bakelite .top-stat { height: 40px; padding: 0 12px; gap: 7px; background: var(--nixbg); border-radius: 10px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, inset 0 0 8px rgba(255,120,0,.25); }
+body.theme-vegas-bakelite .top-stat b { color: #ffd890; text-shadow: var(--nix); font-size: 19px; letter-spacing: .06em; }
+body.theme-vegas-bakelite .top-stat img { filter: sepia(1) saturate(4) hue-rotate(-15deg) brightness(1.1); }
+body.theme-vegas-bakelite .top-stat:nth-child(2) b { font-size: 15px; }
+body.theme-vegas-bakelite #btn-menu { background: radial-gradient(ellipse at 50% 12%, #c6fff6 0%, #6fe6d8 35%, #46d6c6 60%, #1f9e9e 100%) border-box; color: #053039; }
+
+/* cream plates: readouts, stats, RTP; dotted leaders */
+body.theme-vegas-bakelite :is(#floor-stats > dl, .stats, .rtp-box, .store-item, .cat-item, .save-row, .stand-row, .place-preview, .um-facts span) {
+  --text: #0b3a44; --muted: #2f5d66; --amber: #a8281c; --green: #136b33; --red: #a8281c; --panel2: transparent;
+}
+body.theme-vegas-bakelite #floor-stats > dl { background: var(--plate); padding: 6px 11px; margin-top: 6px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px rgba(11,58,68,.25), inset 0 2px 6px rgba(120,90,30,.25); }
+body.theme-vegas-bakelite #floor-stats > dl > dt { font-size: 13px; white-space: nowrap; color: var(--vink); border-bottom: 2px dotted rgba(11,58,68,.35); }
+body.theme-vegas-bakelite #floor-stats > dl > dd { font-size: 13px; color: var(--vred); border-bottom: 2px dotted rgba(11,58,68,.35); }
+
+/* live gains: nixie tubes */
+body.theme-vegas-bakelite #gains { border-top: 0; margin-top: 10px; padding: 8px 10px; background: url("themes/tex/n_fine.png"), linear-gradient(#0e3a45, #08262e); border-radius: 12px;
+  box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, inset 0 2px 8px rgba(0,0,0,.5); --text: #f7ecd0; --muted: #bfe6e1; }
+body.theme-vegas-bakelite .gains-head { color: #f7ecd0; letter-spacing: .12em; font-size: 12.5px; }
+body.theme-vegas-bakelite .gains dl { gap: 5px 8px; align-items: center; }
+body.theme-vegas-bakelite #floor-stats .gains dt { color: #d9f2ee; font-size: 12.5px; }
+body.theme-vegas-bakelite #floor-stats .gains dd { background: var(--nixbg); color: #ffd890; text-shadow: var(--nix); padding: 2px 7px; border-radius: 6px; box-shadow: 0 0 0 1.5px #9aa5ab, inset 0 0 6px rgba(255,120,0,.3); font-size: 13px; letter-spacing: .05em; }
+body.theme-vegas-bakelite #floor-stats .gains dd#lg-net { color: #ffd890; font-size: 21px; padding: 3px 9px; }
+body.theme-vegas-bakelite #floor-stats .gains dd#lg-net.neg { color: #ff9b7a; }
+body.theme-vegas-bakelite .gains.live .gains-head { color: #7dffe8; text-shadow: 0 0 6px #19f0dc; }
+body.theme-vegas-bakelite .live-dot { background: #2b4a50; box-shadow: 0 0 0 1.5px #9aa5ab; }
+body.theme-vegas-bakelite .gains.live .live-dot { background: #19f0dc; box-shadow: 0 0 0 1.5px #9aa5ab, 0 0 8px #19f0dc; }
+body.theme-vegas-bakelite #trend-box:not(:empty) { border-top: 2px dotted rgba(11,58,68,.35); }
+
+/* inspector */
+body.theme-vegas-bakelite .insp-head img { border: 0; border-radius: 50%; box-shadow: 0 0 0 3px #c4ccd0, 0 0 0 4px #59646a; background: #12070c; }
+body.theme-vegas-bakelite .insp-head img.mod { border-radius: 10px; }
+body.theme-vegas-bakelite .insp-head .sub { color: #3a0f08; }
+body.theme-vegas-bakelite .irow > span:first-child { color: #3a0f08; letter-spacing: .08em; font-size: 13.5px; }
+body.theme-vegas-bakelite .reelbtns span { border: 0; background: var(--bk); color: var(--vink); border-radius: 10px; box-shadow: 0 0 0 1.5px #c4ccd0, 0 0 0 2.5px #59646a, 0 3px 0 2.5px #7b868d; padding: 4px 0; }
+body.theme-vegas-bakelite .reelbtns span.on { background: radial-gradient(ellipse at 50% 12%, #ffc3b8, #ff6f60 60%, #c8463a); color: #fff; transform: translateY(2px); box-shadow: 0 0 0 1.5px #c4ccd0, 0 0 0 2.5px #59646a, inset 0 2px 4px rgba(0,0,0,.3); }
+body.theme-vegas-bakelite .mchips span { background: var(--plate); color: var(--vink); border-radius: 12px; box-shadow: inset 0 0 0 1.5px #1f9e9e; }
+body.theme-vegas-bakelite .mchips span.theme { background: radial-gradient(ellipse at 50% 0%, #6fe6d8, #1f9e9e); color: #053039; box-shadow: inset 0 0 0 1.5px #0b5a5a; }
+body.theme-vegas-bakelite .rtp-box { background: var(--plate); border-radius: 14px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, inset 0 2px 6px rgba(120,90,30,.25); }
+body.theme-vegas-bakelite .rtp-top { align-items: center; }
+body.theme-vegas-bakelite .rtp-top b { background: var(--nixbg); color: #ffd890; text-shadow: var(--nix); font-size: 22px; padding: 2px 9px; border-radius: 8px; box-shadow: 0 0 0 2px #9aa5ab, inset 0 0 8px rgba(255,120,0,.3); }
+body.theme-vegas-bakelite input[type=range] { -webkit-appearance: none; appearance: none; height: 24px; background: transparent; }
+body.theme-vegas-bakelite input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: url("themes/tex/n_brushed.png"), linear-gradient(#7b868d, #e9eef0); box-shadow: inset 0 1px 2px rgba(0,0,0,.45); }
+body.theme-vegas-bakelite input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: var(--bk);
+  box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, 0 3px 4px rgba(0,0,0,.45), inset 0 -2px 3px rgba(120,90,30,.4); }
+body.theme-vegas-bakelite .stats { background: var(--plate); border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1.5px rgba(11,58,68,.25); }
+body.theme-vegas-bakelite .stats td { background: none !important; border-bottom: 2px dotted rgba(11,58,68,.3); color: var(--vink); }
+body.theme-vegas-bakelite .stats td:last-child { color: var(--vred); }
+body.theme-vegas-bakelite .rotate-btn b { color: var(--vred); }
+body.theme-vegas-bakelite .look-box { background: var(--tq); border: 0; border-radius: 14px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a; --text: #0b3a44; --muted: #0b3a44; --amber: #0b3a44; }
+body.theme-vegas-bakelite .look-head span { color: #053039; letter-spacing: .08em; }
+body.theme-vegas-bakelite .look-head small { color: #053039; border-color: #0b5a5a; }
+body.theme-vegas-bakelite .look-row label { color: #053039; }
+body.theme-vegas-bakelite .look-row input[type=color] { border: 0; border-radius: 8px; background: var(--plate); box-shadow: 0 0 0 1.5px #c4ccd0, 0 0 0 2.5px #59646a; }
+body.theme-vegas-bakelite .sw { border-color: #f7ecd0; outline-color: #59646a; }
+body.theme-vegas-bakelite .sw.on { outline: 2px solid #ff2f6e; }
+body.theme-vegas-bakelite .look-file { color: #053039; }
+body.theme-vegas-bakelite .look-file.custom { color: #8a1408; }
+body.theme-vegas-bakelite .place-preview { background: var(--plate); border-radius: 14px; }
+body.theme-vegas-bakelite .hint { color: inherit; opacity: .85; }
+body.theme-vegas-bakelite :is(.cat-item, .store-item, .save-row) { background: var(--plate); border: 0; border-radius: 12px; color: var(--vink); box-shadow: 0 0 0 1.5px #c4ccd0, 0 0 0 2.5px #59646a; }
+body.theme-vegas-bakelite .cat-item.on{ box-shadow: 0 0 0 2.5px #ff2f6e, 0 0 10px rgba(255,47,110,.55); }
+body.theme-vegas-bakelite .cat-item .price { color: var(--vred); }
+body.theme-vegas-bakelite .muted { color: inherit; opacity: .75; }
+
+/* run HUD: nixie clock and counters, round Bakelite speed buttons */
+body.theme-vegas-bakelite .hud-clock span { color: #a6d8d3; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+body.theme-vegas-bakelite .hud-clock b { color: #ffd890; text-shadow: var(--nix); background: var(--nixbg); padding: 1px 8px; border-radius: 6px; box-shadow: 0 0 0 1.5px #9aa5ab; font-size: 20px; }
+body.theme-vegas-bakelite .hud-counts span { color: #d9f2ee; font-size: 12px; letter-spacing: .06em; }
+body.theme-vegas-bakelite .hud-counts b { color: #ffd890; text-shadow: var(--nix); font-family: Orbitron, monospace; background: var(--nixbg); padding: 1px 6px; border-radius: 5px; box-shadow: 0 0 0 1.5px #9aa5ab; }
+
+/* KPI review */
+body.theme-vegas-bakelite .kpi-sub { color: #bfe6e1; }
+body.theme-vegas-bakelite .stile { --fill: var(--tq); }
+body.theme-vegas-bakelite .stile h4 { color: #053039; letter-spacing: .08em; }
+body.theme-vegas-bakelite .stile .big { color: #ffd890; text-shadow: var(--nix); font-size: 21px; background: var(--nixbg); border-radius: 8px; padding: 2px 8px; margin-top: 3px; box-shadow: 0 0 0 1.5px #9aa5ab; width: max-content; max-width: 100%; }
+body.theme-vegas-bakelite .stile small { color: #053039; opacity: .85; }
+body.theme-vegas-bakelite #kpi-table { color: var(--vink); --text: #0b3a44; --muted: #2f5d66; --amber: #a8281c; --green: #136b33; --red: #a8281c; }
+body.theme-vegas-bakelite #kpi-table th { background: radial-gradient(ellipse at 50% 0%, #4fd6cc, #1f9e9e 80%); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); }
+body.theme-vegas-bakelite #kpi-table th.sorted { background: radial-gradient(ellipse at 50% 0%, #ff9d86, #e5625a 80%); color: #fff; }
+body.theme-vegas-bakelite #kpi-table td { background: #f7ecd0; border-bottom: 1px dotted rgba(11,58,68,.3); }
+body.theme-vegas-bakelite #kpi-table tbody tr:nth-child(even) td { background: #efe0bb; }
+body.theme-vegas-bakelite #kpi-table tr.good td { background: #d3f0e6; }
+body.theme-vegas-bakelite #kpi-table tr.flag td { background: #ffd9cf; }
+body.theme-vegas-bakelite #kpi-table tr.good td:first-child { box-shadow: inset 4px 0 0 #1f9e9e; }
+body.theme-vegas-bakelite #kpi-table tr.flag td:first-child { box-shadow: inset 4px 0 0 #e5625a; }
+body.theme-vegas-bakelite #kpi-table tfoot td { background: url("themes/tex/n_brushed.png"), linear-gradient(#e9eef0, #aab4ba); color: var(--vink); border-top: 2px solid #59646a; }
+body.theme-vegas-bakelite .table-panel { --fill: var(--platef); border-radius: 18px; }
+body.theme-vegas-bakelite .pnl td { border-bottom: 2px dotted rgba(11,58,68,.25); }
+body.theme-vegas-bakelite .bar { background: var(--nixbg); box-shadow: 0 0 0 1px #9aa5ab; }
+body.theme-vegas-bakelite .bar i { background: linear-gradient(90deg, #ff2f6e, #ff8a7a); }
+
+/* modals, newsletter, per-machine review, confirm, context menu, toast */
+body.theme-vegas-bakelite .modal { background: rgba(3,18,24,.72); }
+body.theme-vegas-bakelite .news-mast, body.theme-vegas-bakelite .um-head { border-bottom: 3px solid #0b3a44; }
+body.theme-vegas-bakelite .stand-row { background: var(--plate); color: var(--vink); border-radius: 10px; margin-bottom: 3px; }
+body.theme-vegas-bakelite .stand-row:nth-child(odd) { background: url("themes/tex/n_paper.png"), #efe0bb; }
+body.theme-vegas-bakelite .stand-row.you { outline: 2px solid #ff2f6e; }
+body.theme-vegas-bakelite .trend-card { background: var(--co); border: 0; border-radius: 14px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a; color: #2b0d08; }
+body.theme-vegas-bakelite .trend-card .theme { color: #fff; text-shadow: 0 0 2px #fff, 0 0 8px #ff5a8a, 0 0 16px #ff2f6e; font-family: Yellowtail, cursive; }
+body.theme-vegas-bakelite .um-facts span { background: var(--plate); border: 0; border-radius: 10px; color: var(--vink); box-shadow: 0 0 0 1.5px #c4ccd0; }
+body.theme-vegas-bakelite .um-facts b { color: var(--vred); }
+body.theme-vegas-bakelite :is(.um-table, .um-hist) { color: var(--vink); --text: #0b3a44; --muted: #2f5d66; --amber: #a8281c; --green: #136b33; }
+body.theme-vegas-bakelite :is(.um-table th, .um-hist th) { background: radial-gradient(ellipse at 50% 0%, #4fd6cc, #1f9e9e 80%); color: #fff; }
+body.theme-vegas-bakelite :is(.um-table th small, .um-hist th small) { color: #e8fffb; }
+body.theme-vegas-bakelite :is(.um-table td, .um-hist td) { background: #f7ecd0; }
+body.theme-vegas-bakelite :is(.um-table tbody tr:nth-child(even) td, .um-hist tbody tr:nth-child(even) td) { background: #efe0bb; }
+body.theme-vegas-bakelite .um-hist-wrap { border: 2px solid #9aa5ab; border-radius: 10px; }
+body.theme-vegas-bakelite :is(.setup-card input, .collide-name input) { background: var(--plate); color: var(--vink); border: 0; border-radius: 10px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, inset 0 2px 5px rgba(120,90,30,.3); font-family: Righteous, sans-serif; }
+body.theme-vegas-bakelite :is(.setup-card label, .collide-name) { color: #053039; letter-spacing: .06em; }
+body.theme-vegas-bakelite .ctx { background: var(--tq); border: 0; border-radius: 14px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, 0 8px 22px rgba(0,0,0,.55);
+  --text: #0b3a44; --muted: #1f5560; --amber: #053039; --line: #0b5a5a; padding: 7px; }
+body.theme-vegas-bakelite .ctx-item:not(:disabled):hover, body.theme-vegas-bakelite .ctx-item:not(:disabled):focus-visible { background: var(--bk); color: var(--vink); border-radius: 9px; box-shadow: 0 0 0 1.5px #59646a; }
+body.theme-vegas-bakelite .toast { background: var(--plate); color: var(--vink); border: 0; border-radius: 12px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, 0 6px 14px rgba(0,0,0,.5); }
+body.theme-vegas-bakelite .toast.err { background: var(--co); color: #2b0d08; }
+
+/* the CABINET LOOK box: tighter labels so RESET TO DEFAULT and the slot names fit the inspector */
+body[class*="theme-"] .look-head span { font-size: 13.5px; }
+body[class*="theme-"] .look-head small { font-size: 10px; }
+body[class*="theme-"] .look-row label { font-size: 11.5px; letter-spacing: .02em; }
+body.theme-vegas-bakelite .insp-head h2 { color: #fff; text-shadow: 0 1px 0 rgba(90,10,20,.7), 0 0 6px #ff5a8a, 0 0 13px #ff2f6e; }
+
+/* contrast + fit fixes found in the visual pass */
+body[class*="theme-"] .look-head { gap: 5px; }
+body[class*="theme-"] .look-head small { padding: 0 4px; font-size: 9.5px; }
+body[class*="theme-"] .look-head .btn { border-width: 8px; padding: 0; font-size: 10px; letter-spacing: 0; min-height: 28px; line-height: 12px; }
+body[class*="theme-"] .look-row.art .btn { border-width: 8px; padding: 0 1px; font-size: 10.5px; letter-spacing: 0; min-height: 28px; }
+body[class*="theme-"] .look-row.art { grid-template-columns: 52px auto auto 1fr; }
+body[class*="theme-"] .look-row label { font-size: 11px; }
+body[class*="theme-"] .look-head small { display: none; }
+body[class*="theme-"] :is(.hud-clock b, .hud-counts span, .hud-clock span) { white-space: nowrap; }
+body[class*="theme-"] .hud-clock b { min-width: 0; }
+body[class*="theme-"] #run-hud { gap: 12px; }
+body.theme-vegas-bakelite .hud-counts { gap: 8px; }
+body.theme-vegas-bakelite .hud-clock b { font-size: 18px; }
+body.theme-vegas-bakelite :is(.stile .big, .gains dd).neg, body.theme-vegas-bakelite .stile .big .neg { color: #ff9b7a !important; }
+body.theme-vegas-bakelite .stile .big .pos, body.theme-vegas-bakelite .stile .big.pos { color: #8dffc0 !important; }
+/* compact New Casino card so the look picker still fits a 1280x720 window without scrolling */
+body[class*="theme-"] .setup-card { gap: 8px; }
+body[class*="theme-"] .setup-card h1 { font-size: 34px; }
+body[class*="theme-"] .setup-card p { margin: 0; font-size: 13px; }
+body[class*="theme-"] .setup-card input { padding: 7px 10px; }
+body[class*="theme-"] .setup-card h2 { margin-top: 2px; }
+body[class*="theme-"] .save-list { max-height: 104px; }
+body[class*="theme-"] #pick-label { margin-bottom: -4px; }
+/* shorter FLOOR panel so no carpet tile slides under it */
+body.theme-vegas-bakelite #floor-stats > dl { padding: 3px 11px; margin-top: 4px; }
+body.theme-vegas-bakelite #gains { margin-top: 8px; padding: 6px 10px; }
+body.theme-vegas-bakelite #floor-stats h3 { font-size: 24px; margin-bottom: 0; }
+body.theme-vegas-bakelite #floor-stats .gains dl { gap: 3px 8px; }
+body.theme-vegas-bakelite #floor-stats .gains dd { padding: 1px 7px; }
+body.theme-vegas-bakelite #floor-stats > dl { row-gap: 1px; }
+body.theme-vegas-bakelite #floor-stats > dl > dt, body.theme-vegas-bakelite #floor-stats > dl > dd { line-height: 20px; }
+body.theme-vegas-bakelite #floor-stats .gains dd#lg-net { font-family: Orbitron, monospace; font-weight: 700; }
+
+/* ---- Pass 7: Vegas Bakelite gets roomy inner padding. The 16px chrome frame is the border, so all of this is breathing room INSIDE the frame. */
+body.theme-vegas-bakelite #floor-stats { width: 238px; padding: 10px 14px 14px; }
+body.theme-vegas-bakelite #side { width: 354px; padding: 12px 16px 18px; }
+body.theme-vegas-bakelite #side .look-box { padding: 12px 14px 14px; margin-top: 12px; }
+body.theme-vegas-bakelite #run-hud { padding: 6px 22px; gap: 18px; }
+body.theme-vegas-bakelite #toolbar { padding: 6px 20px; gap: 10px; }
+body.theme-vegas-bakelite .stile { padding: 6px 14px 8px; }
+body.theme-vegas-bakelite .table-panel { padding: 8px 14px 10px; }
+body.theme-vegas-bakelite :is(.kpi-bottom .panel, #kpi-players) { padding: 8px 18px 16px; }
+body.theme-vegas-bakelite .modal-card { padding: 14px 24px 20px; }
+body.theme-vegas-bakelite #casino-name { padding: 0 24px; }
+body.theme-vegas-bakelite .top-stat { padding: 0 18px; }
+body.theme-vegas-bakelite #topbar .btn { padding-left: 22px; padding-right: 22px; }
+body.theme-vegas-bakelite #topbar { padding: 0 22px; }
+
+/* BY PLAYER (both KPI Reviews) */
+body.theme-vegas-bakelite #kpi-players h3 { font-family: Yellowtail, cursive; font-weight: 400; text-transform: none; font-size: 27px; color: #fff; line-height: 1.05;
+  text-shadow: 0 0 2px #fff, 0 0 6px #19f0dc, 0 0 13px #00d6c4, 0 0 22px #00b3a4; }
+body.theme-vegas-bakelite #kpi-players .um-note { color: #e8fffb; }
+body.theme-vegas-bakelite .bp-tab { font-family: Righteous, sans-serif; font-weight: 400; background: var(--bk); color: var(--vink); border: 0; border-radius: 12px; padding: 4px 13px; box-shadow: 0 0 0 1.5px #c4ccd0, 0 0 0 2.5px #59646a; }
+body.theme-vegas-bakelite .bp-tab.on { background: radial-gradient(ellipse at 50% 12%, #ff9a8a, #ff4a6a 60%, #c42a4a); color: #fff; }
+body.theme-vegas-bakelite .bp-table tr.tot td { border-top: 2px solid #a8281c; }
+body.theme-vegas-bakelite .um-sec-bp { gap: 14px; }
+
+
+/* ================================================================ Pass 8: padding, button hierarchy, icon chips / bubbles / coordinates / KPI sub-rows */
+
+/* remaining tight spots */
+body[class*="theme-"] .insp-head { padding-bottom: 4px; }
+body[class*="theme-"] .modal-actions { gap: 12px; margin-top: 14px; }
+/* KPI table: header cells may wrap to two lines and the cells use tight side padding, so all 17 columns (and the expanded cabinet rows) fit the panel at 1440 and 1280 with no sideways scroll */
+body[class*="theme-"] #kpi-table th { white-space: normal; line-height: 1.1; padding-left: 4px; padding-right: 4px; }
+body[class*="theme-"] #kpi-table td { padding-left: 4px; padding-right: 4px; }
+body[class*="theme-"] #kpi-table tr.open .units-tag { display: none; }
+body[class*="theme-"] #kpi-table .icset.kpi .ic { width: 13px; height: 13px; padding: 1px; }
+@media (max-width: 1320px) { body[class*="theme-"] #kpi-table th, body[class*="theme-"] #kpi-table td { padding-left: 2px; padding-right: 2px; } body[class*="theme-"] #kpi-table { font-size: 12px; } }
+body.theme-vegas-bakelite .insp-body, body.theme-vegas-bakelite #insp { padding-left: 2px; padding-right: 2px; }
+body.theme-vegas-bakelite .btnrow{ gap: 8px; }
+
+/* ---- button hierarchy. Primary = strong; secondary / utility / unselected tabs = calm. Active states (.tool.on .speed.on .bp-tab.on) are left alone. */
+/* Vegas: secondary = greyed Bakelite (flat, quiet ring); primary = coral with a neon halo and a brighter ring */
+body.theme-vegas-bakelite :is(.btn.sec, .tool, .filter):not(.on, .pri, :disabled) {
+  background: radial-gradient(ellipse at 50% 14%, #efeadb 0%, #d8d2bd 45%, #b8b19a 100%) border-box; color: #52615f; text-shadow: 0 1px 0 rgba(255,255,255,.55);
+  box-shadow: 0 0 0 2px #b7bec2, 0 0 0 3px #7a858a, 0 3px 0 3px #98a2a7;
+}
+body.theme-vegas-bakelite :is(.btn.sec, .tool):not(.on, .pri, :disabled):hover { color: #0b3a44; }
+body.theme-vegas-bakelite .btn.pri:not(:disabled) {
+  background: radial-gradient(ellipse at 50% 12%, #ffd3c9 0%, #ff8f80 32%, #ff5f55 62%, #d23c36 100%) border-box; color: #fff; font-weight: 700; text-shadow: 0 1px 0 rgba(90,10,0,.6), 0 0 8px rgba(255,255,255,.4);
+  box-shadow: 0 0 0 2px #e6ecee, 0 0 0 3px #59646a, 0 3px 0 3px #7b868d, 0 0 12px 4px rgba(255,80,96,.75), 0 0 28px 8px rgba(255,47,110,.42);
+}
+body.theme-vegas-bakelite .btn.pri:not(:disabled):hover { filter: brightness(1.08); }
+body.theme-vegas-bakelite .btn.pri:not(:disabled):active { box-shadow: 0 0 0 2px #e6ecee, 0 0 0 3px #59646a, 0 0 10px 3px rgba(255,80,96,.6); }
+body.theme-vegas-bakelite .btn.pri.run { font-size: 18px; }
+body.theme-vegas-bakelite .bp-tab:not(.on) { background: radial-gradient(ellipse at 50% 14%, #efeadb, #bdb6a0); color: #52615f; box-shadow: 0 0 0 1.5px #b7bec2, 0 0 0 2.5px #7a858a; }
+body.theme-vegas-bakelite .bp-tab.on { box-shadow: 0 0 0 1.5px #e6ecee, 0 0 0 2.5px #59646a, 0 0 10px 2px rgba(255,80,110,.7); font-weight: 700; }
+body.theme-vegas-bakelite .btn.sec.speed.on { box-shadow: 0 0 0 2px #e6ecee, 0 0 0 3px #59646a, 0 0 9px 2px rgba(255,80,96,.7); }
+
+/* ---- icon chips, nameplates, bubbles, coordinate labels, KPI sub-rows */
+
+body.theme-vegas-bakelite .ic { --ic-bg: #0e3a45; box-shadow: inset 0 0 0 1px rgba(196,204,208,.9); border-radius: 6px; }
+body.theme-vegas-bakelite .ic-theme { --ic-fg: #ffd890; }
+body.theme-vegas-bakelite .ic-reels { --ic-fg: #7ff3e6; }
+body.theme-vegas-bakelite .ic-mech { --ic-fg: #ff9fb6; }
+body.theme-vegas-bakelite .ic-vol { --ic-fg: #b6ffa8; }
+body.theme-vegas-bakelite .ic.hit { box-shadow: inset 0 0 0 1px rgba(196,204,208,.9), 0 0 0 1.5px #19f0a0, 0 0 6px 1px rgba(25,240,160,.7); }
+body.theme-vegas-bakelite .mchip-row { background: rgba(12,36,44,.86); border-radius: 8px; box-shadow: 0 0 0 1px #c4ccd0, 0 2px 4px rgba(0,0,0,.5); }
+body.theme-vegas-bakelite #coords .coord { font-family: Righteous, sans-serif; font-size: var(--cfs, 13px); color: #c9fff7; text-shadow: 0 0 3px #19f0dc, 0 0 8px #00b3a4, 0 1px 2px rgba(0,0,0,.8); }
+body.theme-vegas-bakelite .bub .think { background: #fffaf0; color: #0b3a44; border-radius: 14px; box-shadow: 0 0 0 2px #c4ccd0, 0 0 0 3px #59646a, 0 3px 6px rgba(0,0,0,.4); }
+body.theme-vegas-bakelite .bub .full-c .tail { background: #fffaf0; box-shadow: 0 0 0 1.5px #59646a; }
+body.theme-vegas-bakelite .bub .cue { border-radius: 9px; font-family: Righteous, sans-serif; font-weight: 400; }
+body.theme-vegas-bakelite #kpi-table tr.unit-row td { background: rgba(31,158,158,.13); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+body.theme-vegas-bakelite #kpi-table tr.unit-row td.game { box-shadow: inset 3px 0 0 #1f9e9e; }
+body.theme-vegas-bakelite #kpi-table .xp { color: #0b5a5a; border-color: #59646a; border-radius: 50%; background: rgba(255,255,255,.55); }
+body.theme-vegas-bakelite #kpi-table .open-unit { color: #0b5a5a; border-radius: 9px; }
+body.theme-vegas-bakelite .coord-tag { font-family: Righteous, sans-serif; font-weight: 400; }
+body.theme-vegas-bakelite #kpi-table tr.unit-row .coord-tag { background: #0e3a45; color: #c9fff7; border-radius: 8px; }
+/* the Casinos button in the top bar is a utility: calm like every other secondary (it used to be the one teal accent) */
+body.theme-vegas-bakelite #btn-menu { background: radial-gradient(ellipse at 50% 14%, #efeadb 0%, #d8d2bd 45%, #b8b19a 100%) border-box; color: #52615f; }
+
+body.theme-vegas-bakelite #gains-title { white-space: nowrap; letter-spacing: .02em; font-size: 12px; }
+
+/* ---- Pass 9: top bar with CASINO, SAVE (+ stamp) and Home · Casinos stays on one line down to 1280 px ---- */
+@media (max-width: 1360px) {
+   body.theme-vegas-bakelite #topbar .btn { padding-left: 12px; padding-right: 12px; }
+}
+@media (max-height: 800px) {
+  body.theme-vegas-bakelite #rivals .riv-head h1 { font-size: 27px; }
+  body.theme-vegas-bakelite #rivals .riv-tiles .stile { padding-top: 0; padding-bottom: 0; }
+  body.theme-vegas-bakelite #rivals .riv-table td { padding-top: 2px; padding-bottom: 2px; }
+  body.theme-vegas-bakelite .modal-card:has(#rivals) { padding-top: 12px; padding-bottom: 12px; }
+}
