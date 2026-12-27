@@ -643,9 +643,9 @@ body.cty-landscape #btn-finish {
 /* ==================== COLLAPSIBLE FLOOR STATS DRAWER ==================== */
 body.cty-landscape #floor-stats {
   position: absolute !important;
-  right: 80px !important;
+  left: 80px !important;
   top: 56px !important;
-  left: auto !important;
+  right: auto !important;
   width: 248px !important;
   max-height: calc(100% - 130px) !important;
   overflow-y: auto !important;
@@ -735,6 +735,7 @@ body.cty-landscape .chip.post { background: #b8557a; color: #fff; }
 /* ==================== EDIT / BUILD MODE ==================== */
 body.cty-landscape #floor-screen.edit-mode #play-left-icons,
 body.cty-landscape #floor-screen.edit-mode #play-right-icons,
+body.cty-landscape #floor-screen.edit-mode #play-left-stats,
 body.cty-landscape #floor-screen.edit-mode #run-hud,
 body.cty-landscape #floor-screen.edit-mode #floor-stats,
 body.cty-landscape #floor-screen.edit-mode #zoom-pan {
@@ -1600,3 +1601,141 @@ body.cty-landscape .scard .th img { max-width: 30px !important; max-height: 32px
 body.cty-landscape .build-body { gap: 4px !important; }
 
 body.cty-landscape [hidden], body.cty-landscape .btn[hidden], body.cty-landscape #btn-run[hidden], body.cty-landscape #btn-finish[hidden] { display: none !important; }
+
+/* ==================== Dec 20: BUILD / Manage Casino entry button ==================== */
+body.cty-landscape #btn-play-buy.build-btn {
+  width: auto;
+  min-width: 118px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 7px 6px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffd98a 0%, #f0b04e 48%, #c97f22 100%);
+  border: 1px solid #ffe9b8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 0 rgba(120, 60, 0, .35), 0 4px 0 #7a4510, 0 7px 14px rgba(0, 0, 0, .5);
+  transition: transform .08s, box-shadow .08s, filter .12s;
+}
+body.cty-landscape #btn-play-buy.build-btn .b {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #fff1c9, #f7cf7c);
+  border: 1px solid #a8651a;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(80, 40, 0, .35);
+}
+body.cty-landscape #btn-play-buy.build-btn .b svg { width: 26px; height: 26px; }
+body.cty-landscape #btn-play-buy.build-btn .cap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.05;
+  color: #3a1d05;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, .6);
+}
+body.cty-landscape #btn-play-buy.build-btn .cap b {
+  font-family: 'Orbitron', 'Inter', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+body.cty-landscape #btn-play-buy.build-btn .cap small {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+body.cty-landscape #btn-play-buy.build-btn:hover:not(:disabled) { filter: brightness(1.06); }
+body.cty-landscape #btn-play-buy.build-btn:hover:not(:disabled) .b {
+  background: linear-gradient(180deg, #fff6dc, #f9d890);
+  border-color: #a8651a;
+}
+body.cty-landscape #btn-play-buy.build-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 1px 0 #7a4510, 0 3px 8px rgba(0, 0, 0, .5);
+}
+body.cty-landscape #btn-play-buy.build-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ==================== Dec 20: carpet live preview bar ==================== */
+body.cty-landscape .carpet-opt.preview {
+  border-color: var(--gold);
+  border-style: dashed;
+  background: #2a2412;
+}
+body.cty-landscape .carpet-preview-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px dashed var(--gold);
+  background: linear-gradient(180deg, #1d2a22, #10201c);
+}
+body.cty-landscape .carpet-preview-bar .cpb-txt { grid-column: 1 / -1; display: flex; flex-direction: column; line-height: 1.2; }
+body.cty-landscape .carpet-preview-bar .cpb-txt small { font-size: 9px; font-weight: 700; letter-spacing: .08em; color: var(--gold); }
+body.cty-landscape .carpet-preview-bar .cpb-txt b { font-size: 12.5px; color: #fff4dc; }
+body.cty-landscape .carpet-preview-bar .cpb-txt span { font-size: 10.5px; color: var(--muted); }
+body.cty-landscape .carpet-preview-bar .btn { height: 28px !important; font-size: 11px !important; padding: 0 8px !important; white-space: nowrap; }
+body.cty-landscape .carpet-preview-bar #carpet-buy { grid-column: 1; }
+body.cty-landscape .carpet-preview-bar #carpet-cancel { grid-column: 2; }
+
+/* ==================== Dec 20: Floor stats on the left + On the floor overview ==================== */
+body.cty-landscape .left-stats {
+  left: 12px;
+  top: 56px;
+  flex-direction: column;
+  align-items: center;
+}
+body.cty-landscape .left-stats[hidden] { display: none !important; }
+body.cty-landscape .build-tabs { flex-wrap: wrap; }
+body.cty-landscape .btab { flex: 1 1 28%; padding: 0 5px; }
+body.cty-landscape .otf-sum {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--muted);
+  padding: 2px 2px 0;
+}
+body.cty-landscape .otf-sum b { color: #eafffd; }
+body.cty-landscape .otf-hr-count b { color: var(--gold); }
+body.cty-landscape .otf-row {
+  border: 1px solid rgba(47, 141, 147, .55);
+  border-radius: 7px;
+  background: #0a2a35;
+  padding: 6px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+body.cty-landscape .otf-row.hr { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
+body.cty-landscape .otf-top { display: flex; align-items: center; gap: 7px; }
+body.cty-landscape .otf-top img { width: 34px; height: 34px; object-fit: contain; flex: none; }
+body.cty-landscape .otf-name { flex: 1 1 auto; min-width: 0; line-height: 1.2; }
+body.cty-landscape .otf-name b { font-size: 12px; color: #eafffd; }
+body.cty-landscape .otf-name small { display: block; font-size: 10px; color: var(--muted); }
+body.cty-landscape .otf-warn { color: #ff9b7a; font-weight: 700; }
+body.cty-landscape .otf-badge {
+  flex: none;
+  font: 700 9px 'Inter', sans-serif;
+  letter-spacing: .05em;
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  border: 1px solid rgba(47, 141, 147, .7);
+  color: #bfe6e4;
+  background: #0d3441;
+}
+body.cty-landscape .otf-badge.t-high { background: linear-gradient(180deg, #ffd98a, #e0a23c); border-color: #ffe9b8; color: #3a1d05; }
+body.cty-landscape .otf-badge.t-mid { border-color: var(--cyan); color: #eafffd; }
+body.cty-landscape .otf-badge.t-custom { border-style: dashed; }
+body.cty-landscape .otf-open { flex: none; height: 22px !important; font-size: 10px !important; padding: 0 7px !important; }
+body.cty-landscape .otf-ctl { display: flex; align-items: center; gap: 5px; }
+body.cty-landscape .otf-lbl { flex: none; width: 30px; font-size: 9px; font-weight: 700; letter-spacing: .08em; color: var(--cyan-dim); }
+body.cty-landscape .otf-ctl .btn { flex: none; width: 22px; height: 22px !important; padding: 0 !important; font-size: 12px !important; }
+body.cty-landscape .otf-range { flex: 1 1 auto; min-width: 0; margin: 0; }
+body.cty-landscape .otf-rtp { flex: none; width: 44px; text-align: right; font: 600 11.5px 'Orbitron', monospace; color: var(--amber); }
+body.cty-landscape .otf-tiers { flex-wrap: wrap; }
+body.cty-landscape .otf-tiers .cz-preset { flex: 1 1 auto; padding: 3px 5px; }

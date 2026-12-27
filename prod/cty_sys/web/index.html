@@ -101,19 +101,19 @@
   <!-- Unified right-side Build / Inspector panel (only shown in Edit/Build mode) -->
   <aside id="side" class="panel" hidden></aside>
 
+  <!-- Play mode left-edge Floor stats button (moved to the left Dec 20) -->
+  <div id="play-left-stats" class="edge-icons left-stats">
+    <button type="button" class="ib" id="btn-floor-stats" title="Toggle Floor stats, live gains and trending themes">
+      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="7" rx=".6"/><rect x="11" y="7" width="3" height="11" rx=".6"/><rect x="16" y="13" width="3" height="5" rx=".6"/></svg></span>
+      <span class="cap">Floor stats</span>
+    </button>
+  </div>
+
   <!-- Play mode bottom-left icon buttons -->
   <div id="play-left-icons" class="edge-icons left-icons">
-    <button type="button" class="ib" id="btn-play-buy" title="Buy a new machine (opens Store in Edit / Build)">
-      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M3 4h2.2l2.2 11h10.8l2-8H6.4"/></svg></span>
-      <span class="cap">Buy a new<br>machine</span>
-    </button>
-    <button type="button" class="ib" id="btn-play-stored" title="Get a cabinet from your stored cabinets">
-      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M9 14h6"/><circle cx="12" cy="7" r="1"/></svg><span id="store-count" class="ib-badge" hidden></span></span>
-      <span class="cap">Get one from<br>my cabinets</span>
-    </button>
-    <button type="button" class="ib" id="btn-customize" data-tool="customize" title="Edit / Build: store, stored cabinets, move, rotate, bets, look, carpet &amp; floor size">
-      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5 5a1.5 1.5 0 0 0 2.1 2.1l5-5a4 4 0 0 0 5.4-5.4l-2.2 2.2-2.1-2.1z"/></svg></span>
-      <span class="cap">Edit / Build</span>
+    <button type="button" class="ib build-btn" id="btn-play-buy" title="Build / Manage Casino: store, stored cabinets, carpet &amp; floor size">
+      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#3a1d05" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 3.6a4.2 4.2 0 0 0-5 5.5L3.4 14.9a1.7 1.7 0 0 0 2.4 2.4l5.8-5.8a4.2 4.2 0 0 0 5.5-5l-2.5 2.5-2.3-2.3z" fill="#3a1d05" fill-opacity=".18"/><path d="M12.6 12.6l7 7" stroke-width="2.6"/><rect x="3" y="19.2" width="8" height="2.2" rx=".6" fill="#3a1d05" stroke="none"/></svg></span>
+      <span class="cap"><b>BUILD</b><small>Manage Casino</small></span>
     </button>
   </div>
 
@@ -126,10 +126,6 @@
     <button type="button" class="ib" id="btn-news" title="Industry Newsletter &amp; trends">
       <span class="b"><img src="/pieces/ui_icon-promos.png" alt=""></span>
       <span class="cap">Newsletter</span>
-    </button>
-    <button type="button" class="ib" id="btn-floor-stats" title="Toggle Floor stats, live gains and trending themes">
-      <span class="b"><svg viewBox="0 0 24 24" fill="none" stroke="#9ff0ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="7" rx=".6"/><rect x="11" y="7" width="3" height="11" rx=".6"/><rect x="16" y="13" width="3" height="5" rx=".6"/></svg></span>
-      <span class="cap">Floor stats</span>
     </button>
   </div>
 

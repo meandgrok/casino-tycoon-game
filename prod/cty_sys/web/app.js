@@ -15,7 +15,7 @@ const STYLE = {
   "Wire Garden": ["#2f8a4c", "WG"], "Moon Pawnshop": ["#5b3fa8", "MP"], "Static Hour": ["#178f88", "SH"], "Night Market": ["#c23a2e", "NM"],
   "Lost & Found": ["#8a5a2b", "LF"], "Dust Archive": ["#6a6478", "DA"], "Dolphin Reef": ["#1f78c8", "DR"], "Hot Dog Jackpot": ["#d97a1f", "HD"],
 };
-/* The 4-direction guest walk sheets, v2 (guest-walks/<id>_v2_walk_sheet.png, 1024x2048 = 4 frames x 4 rows of 256x512, read through
+/* Lilah's 4-direction guest walk sheets, v2 (guest-walks/<id>_v2_walk_sheet.png, 1024x2048 = 4 frames x 4 rows of 256x512, read through
    /api/guest-walks), shown at half size like the cabinets, so a guest is ~3/4 of a cabinet tall.
    Every frame shares the foot pivot (128, 506): the lowest shoe of each row's cycle sits on y 506, and the other lane foot may lift a few
    px with the natural torso bob. x0..x1 / top = the opaque box measured over all 16 frames, so one guest box fits every heading and step;
@@ -63,7 +63,7 @@ const TICKS = 600;
    silhouette of all 24 sprites (the 20 bespoke ones + the Upright v1 kit), the lower base edges run at a mean 23.7 deg (median 24.8): slope
    0.44 to 0.46, steeper than 19.8 deg. Individual edges vary (about 12 to 38 deg: the painted sides are foreshortened differently), so one
    lattice can only split the difference; 112x50 (0.446, 24.1 deg) does, and it is also close to the carpet art's own 2:1 diamond.
-   Pass 8: the true-iso re-render (bespoke cabinets and the Upright v1 kit) paints every base on the 112x50 lattice itself
+   Pass 8: Lilah's true-iso re-render (bespoke cabinets and the Upright v1 kit) paints every base on the 112x50 lattice itself
    (edges +/-24.06 deg, measured 0.444-0.449), with the base's front V at (128, 507) on the 256x512 canvas = the tile's front vertex.
    So the anchor is exact now: the half-size sprite's bottom pixel row (253) ends on the tile's front vertex, i.e. the tile centre is
    254 - 25 = 229 px (CAB_FOOT) down the sprite. Bespoke bases fill the whole diamond (side corners on the tile's side vertices);
@@ -75,7 +75,7 @@ let FLOOR_COLS = 9, FLOOR_ROWS = 7, OX = 0, STAGE_W = 0, STAGE_H = 0;
 const OY = 210;                                  // stage position of the iso origin (tile 0,0 top corner): OX = rows * HW
 function setGeometry(cols, rows) { FLOOR_COLS = cols; FLOOR_ROWS = rows; OX = rows * HW; STAGE_W = (cols + rows) * HW; STAGE_H = OY + (cols + rows) * HH + 62; }
 setGeometry(9, 7);
-/* Pass 9 carpets: Classic Burgundy is the painted art-kit tile; the four upgrades are drawn as crisp SVG tiles in their own palettes. */
+/* Pass 9 carpets: Classic Burgundy is Lilah's painted tile; the four upgrades are drawn as crisp SVG tiles in their own palettes. */
 const CARPET_ART = {
   "royal-emerald": ["#0b3f2b", "#11573c", "#e0bb5e", ""],
   "midnight-sapphire": ["#0d1638", "#17275e", "#c3d0f7", ""],
@@ -94,7 +94,7 @@ function carpetSrc(id) {
 const CAB_W = 128, CAB_H = 256, CAB_FOOT = 229; // cabinet sprite at half size; the tile centre is CAB_FOOT px down it (front V on the tile's front vertex)
 const DECOR_W = 112, DECOR_H = 224, DECOR_FOOT = 10;
 const SPEED_TPS = 6; // ticks per second at 1x: a full day is 100 s at normal speed (Pass 8: eased from 8 so eyes can follow who wants what)
-/* Cashier cage (the art kit's 256x512 booth art). Its painted base diamond is centred at (127, 447) and 224 x 120 px; drawn at CASH_K it is
+/* Cashier cage (Lilah's 256x512 booth art). Its painted base diamond is centred at (127, 447) and 224 x 120 px; drawn at CASH_K it is
    93 x 50, so the base sits inside its tile (front and back vertices on the tile's, sides inset) with its centre on the tile centre. */
 const CASHIER_ART = { file: "floor_cashier-booth-256x512.png", w: 256, h: 512, cx: 127, cy: 447 }, CASH_K = 0.415;
 /* Where guests queue at the cage: its window faces sw (+y), so they stand on the tile in front of it, spread across it. */
@@ -112,7 +112,7 @@ function gameStyle(game) {
   return { color: `hsl(${h} 55% 42%)`, mono: game.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() };
 }
 
-/* Cabinet art: the art kit's painted 4-angle sprites, cabinet_<art>_<facing>.png (256x512), shown at 128x256.
+/* Cabinet art: Lilah's painted 4-angle sprites, cabinet_<art>_<facing>.png (256x512), shown at 128x256.
    The facing is the screen compass direction the cabinet's screen points at (checked on the art: se and sw show the reels face,
    nw and ne show the back door). On our iso floor +x runs down-right and +y runs down-left, so:
      se = down-right (+x)   sw = down-left (+y)   nw = up-left (-x)   ne = up-right (-y)      (se > sw > nw > ne is clockwise on screen)
@@ -121,7 +121,7 @@ const FACINGS = ["se", "sw", "nw", "ne"];
 const FRONT = { se: [1, 0], sw: [0, 1], nw: [-1, 0], ne: [0, -1] };   // [dx, dy] in grid steps: where guests stand
 const FACE_NAME = { se: "SE", sw: "SW", nw: "NW", ne: "NE" };
 const facingOf = (m) => (FRONT[m?.facing] ? m.facing : "se");
-/* Dolphin Reef, Night Market, Hot Dog Jackpot and Dust Archive sit on the Upright v1 modular chassis instead: their sprite is
+/* Dolphin Reef, Night Market, Hot Dog Jackpot and Dust Archive sit on Lilah's Upright v1 modular chassis instead: their sprite is
    composited in the browser (web/modular.js) from the kit layers plus that cabinet's own look (body / LED colour, topper / belly art). */
 function cabImg(g, facing = "se", m = null) {
   if (isModular(g)) return modSrc(g, FRONT[facing] ? facing : "se", m);
@@ -180,10 +180,10 @@ function syncChrome() {
   if (stats) stats.hidden = !S.statsOpen || inEdit || sc !== "floor-screen";
   const statsBtn = $("#btn-floor-stats");
   if (statsBtn) statsBtn.classList.toggle("on", S.statsOpen && !inEdit);
-  const buyBtn = $("#btn-play-buy"), stBtn = $("#btn-play-stored"), czBtn = $("#btn-customize");
+  const buyBtn = $("#btn-play-buy");
   if (buyBtn) buyBtn.disabled = S.running;
-  if (stBtn) stBtn.disabled = S.running;
-  if (czBtn) czBtn.disabled = S.running;
+  const leftStats = $("#play-left-stats");
+  if (leftStats) leftStats.hidden = inEdit || sc !== "floor-screen";
   const runBtn = $("#btn-run"), finBtn = $("#btn-finish");
   if (runBtn) runBtn.hidden = S.running;
   if (finBtn) finBtn.hidden = !S.running;
@@ -357,7 +357,8 @@ function renderFloor() {
   const fl = S.st.floor;
   if (!$("#floor .tile") || S.builtDims !== fl.cols + "x" + fl.rows) { buildFloor(); fitFloor(); }
   const L = $("#sprites"); if (!L) return;
-  if (S.carpetOn !== fl.carpet) { const src = carpetSrc(fl.carpet); $$("#tiles img.carpet").forEach((i) => (i.src = src)); S.carpetOn = fl.carpet; $("#floor").dataset.carpet = fl.carpet; }
+  const wantCarpet = carpetShown();
+  if (S.carpetOn !== wantCarpet) { const src = carpetSrc(wantCarpet); $$("#tiles img.carpet").forEach((i) => (i.src = src)); S.carpetOn = wantCarpet; $("#floor").dataset.carpet = wantCarpet; }
   $("#ghost")?.remove();
   const items = [];
   for (const b of fl.blocked) {
@@ -610,9 +611,6 @@ function renderStats() {
   $("#st-open").textContent = st.floor.cols * st.floor.rows - st.floor.blocked.length - floor.length;
   $("#st-upkeep").textContent = money(st.upkeep);
   $("#st-size").textContent = `${st.floor.cols} × ${st.floor.rows}`;
-  const sc = st.machines.filter((m) => m.stored).length;
-  const badge = $("#store-count");
-  if (badge) { badge.textContent = sc ? String(sc) : ""; badge.hidden = !sc; }
   $("#btn-run").textContent = "Run Day " + st.day;
   syncChrome();
   renderGainsIdle();
@@ -1013,7 +1011,9 @@ function startRun(out) {
   const end = Math.max(TICKS, ...guests.map((x) => x.it[x.it.length - 1].t)) + 1;
   S.run.end = end;
   let tick = 0, lastTs = null, raf = null;
-  S.tool = "play"; S.czSel = null; S.placing = null; S.moving = null; syncChrome(); fitFloor();
+  S.tool = "play"; S.czSel = null; S.placing = null; S.moving = null;
+  S.statsOpen = true;                                // Floor stats opens on the left while the day runs (still toggleable)
+  syncChrome(); fitFloor();
   $("#hud-day").textContent = "DAY " + out.day;
   const GL = $("#guests"), BL = $("#bubbles"); GL.innerHTML = ""; BL.innerHTML = "";
   const frame = (ts) => {
@@ -1511,6 +1511,7 @@ function enterCustomize(uid, tab) {
   fitFloor();
 }
 function exitCustomize() {
+  S.carpetPreview = null;                          // leaving build drops an unbought carpet preview
   S.tool = "play";
   S.czSel = null;
   S.placing = null;
@@ -1559,18 +1560,97 @@ function renderCzBanner() {
     $("#czq-look").onclick = () => { S.buildTab = "machine"; renderSide(); $("#cz-look")?.scrollIntoView({ block: "nearest" }); };
   }
 }
+/* Carpet preview (Dec 20): clicking a carpet only shows it on the floor; cash is spent only by Buy & Apply in the preview bar. */
+const carpetPreviewing = () => S.tool === "customize" && !S.running && S.buildTab === "env" && !!S.carpetPreview && !!S.st && S.carpetPreview !== S.st.floor.carpet;
+function carpetShown() {
+  if (S.tool === "customize" && S.buildTab !== "env") S.carpetPreview = null;
+  return carpetPreviewing() ? S.carpetPreview : S.st.floor.carpet;
+}
+function carpetPreviewBar() {
+  if (!carpetPreviewing()) return "";
+  const c = S.st.floor.carpets.find((x) => x.id === S.carpetPreview); if (!c) return "";
+  const cost = c.owned ? 0 : c.cost, afford = S.st.bankroll >= cost;
+  return '<div class="carpet-preview-bar" id="carpet-preview-bar" role="status">'
+    + '<div class="cpb-txt"><small>PREVIEW ON THE FLOOR</small><b>' + esc(c.name) + '</b><span>' + (c.owned ? "Owned · free to lay" : "Cost " + money(cost)) + (afford ? "" : " · not enough cash") + '</span></div>'
+    + '<button type="button" class="btn pri small" id="carpet-buy"' + (afford ? "" : " disabled") + '>' + (c.owned ? "APPLY" : "BUY &amp; APPLY (" + money(cost) + ")") + '</button>'
+    + '<button type="button" class="btn sec small" id="carpet-cancel">CANCEL</button></div>';
+}
+/* Scroll memory (Dec 20): changing a setting re-renders the Build panel; keep each tab's scroll where it was.
+   Switching tabs (or picking another machine) starts that view at the top, as before. */
+const czScroll = { key: null, body: 0, side: 0 };
+const czScrollKey = () => (S.buildTab || "store") + "|" + (S.czSel || "");
+function keepCzScroll(side) {
+  const body = $(".build-body", side);
+  if (!body || czScroll.key !== czScrollKey()) return null;
+  return { body: body.scrollTop, side: side.scrollTop };
+}
+function restoreCzScroll(side, keep) {
+  const body = $(".build-body", side);
+  if (keep && body) { body.scrollTop = keep.body; side.scrollTop = keep.side; }
+  else if (czScroll.key !== null && czScroll.key !== czScrollKey() && body) { body.scrollTop = 0; side.scrollTop = 0; }
+  czScroll.key = czScrollKey();
+  czScroll.body = body ? body.scrollTop : 0;
+}
+/* On the floor (Dec 20): every placed machine with its RTP and bet tier, adjustable inline through the same
+   /api/rtp and /api/machine-bet calls the machine panel uses. Bet tier names are the game's own presets
+   (Penny, Standard, Mid, High Limit, VIP) or Custom; High Limit and VIP are badged HIGH ROLLER. */
+const betTierClass = (m) => (!m.bet_preset ? "custom" : m.bet_preset === "high" || m.bet_preset === "vip" ? "high" : m.bet_preset === "mid" ? "mid" : "low");
+const isHighRoller = (m) => m.bet_preset === "high" || m.bet_preset === "vip";
+function onFloorHtml(st, floorMs) {
+  const list = [...floorMs].sort((x, y) => String(coordOf(x)).localeCompare(String(coordOf(y)), "en", { numeric: true }));
+  const hr = list.filter(isHighRoller).length;
+  let h = '<div class="otf-sum"><span><b>' + list.length + '</b> on the floor</span><span class="otf-hr-count"><b>' + hr + '</b> high roller</span></div>';
+  if (!list.length) return h + '<p class="muted" style="padding:12px 4px;font-size:12px">No machines on the floor yet. Buy one in Store or place a stored cabinet from My cabinets.</p>';
+  return h + list.map((m) => {
+    const g = S.cat[m.game];
+    return '<div class="otf-row' + (isHighRoller(m) ? " hr" : "") + '" data-uid="' + m.uid + '">'
+      + '<div class="otf-top"><img src="' + thumbImg(g, m) + '" alt=""><div class="otf-name"><b>' + esc(m.game) + '</b> <span class="coord-tag">· ' + coordOf(m) + '</span>'
+      + '<small>' + esc(betRange(m)) + ' · ' + esc(betPresetName(m)) + (m.reach && !m.reach.reachable ? ' · <span class="otf-warn">NO AISLE</span>' : "") + '</small></div>'
+      + '<span class="otf-badge t-' + betTierClass(m) + '" title="Bet tier: ' + esc(betPresetName(m)) + ' ' + esc(betRange(m)) + '">' + (isHighRoller(m) ? "HIGH ROLLER · " : "") + esc(betPresetName(m).toUpperCase()) + '</span>'
+      + '<button type="button" class="btn sec small otf-open" title="Open this machine\'s full settings (RTP, bets, look, move)">OPEN</button></div>'
+      + '<div class="otf-ctl"><span class="otf-lbl">RTP</span>'
+      + '<button type="button" class="btn sec small" data-otf-rtp="-1" title="Lower RTP by 0.5%">−</button>'
+      + '<input type="range" class="otf-range" min="' + g.min_rtp + '" max="' + g.max_rtp + '" step="0.001" value="' + m.rtp + '" title="RTP ' + pct(g.min_rtp) + ' to ' + pct(g.max_rtp) + '">'
+      + '<button type="button" class="btn sec small" data-otf-rtp="1" title="Raise RTP by 0.5%">+</button>'
+      + '<b class="otf-rtp">' + pct(m.rtp) + '</b></div>'
+      + '<div class="otf-ctl otf-tiers"><span class="otf-lbl">BETS</span>'
+      + st.bet_presets.map((p) => '<button type="button" class="cz-preset' + (m.bet_preset === p.id ? " on" : "") + '" data-otf-preset="' + p.id + '" title="' + esc(p.name) + ' ' + money2(p.min_bet) + '–' + money2(p.max_bet) + '"><b>' + esc(p.name) + '</b></button>').join("")
+      + '</div></div>';
+  }).join("");
+}
+function wireOnFloor(side) {
+  const find = (el) => { const uid = el.closest(".otf-row").dataset.uid; return S.st.machines.find((x) => x.uid === uid); };
+  $$(".otf-open", side).forEach((b) => b.onclick = () => { const m = find(b); if (m) enterCustomize(m.uid); });
+  $$("[data-otf-rtp]", side).forEach((b) => b.onclick = async () => {
+    const m = find(b); if (!m) return;
+    const v = Math.round((m.rtp + 0.005 * +b.dataset.otfRtp) * 1000) / 1000;
+    const j = await act("/api/rtp", { uid: m.uid, rtp: v }); if (j) toast(m.game + " · " + coordOf(m) + " RTP set to " + pct(j.result.rtp));
+  });
+  $$(".otf-range", side).forEach((r) => {
+    r.oninput = () => { const out = r.closest(".otf-ctl").querySelector(".otf-rtp"); if (out) out.textContent = pct(+r.value); };
+    r.onchange = async () => { const m = find(r); if (!m) return; const j = await act("/api/rtp", { uid: m.uid, rtp: +r.value }); if (j) toast(m.game + " · " + coordOf(m) + " RTP set to " + pct(j.result.rtp)); };
+  });
+  $$("[data-otf-preset]", side).forEach((b) => b.onclick = async () => {
+    const m = find(b); if (!m || m.bet_preset === b.dataset.otfPreset) return;
+    const j = await act("/api/machine-bet", { uid: m.uid, preset: b.dataset.otfPreset });
+    if (j) toast(m.game + " · " + coordOf(j.result) + " bets " + betRange(j.result) + " (" + b.querySelector("b").textContent + ")");
+  });
+}
+
 function renderCustomize(side) {
   const st = S.st;
+  const keepScroll = keepCzScroll(side);
   const floorMs = st.machines.filter((x) => !x.stored);
   const stored = st.machines.filter((x) => x.stored);
   const m = S.czSel && floorMs.find((x) => x.uid === S.czSel);
   if (S.czSel && !m) { S.czSel = null; if (S.buildTab === "machine") S.buildTab = "store"; }
   const tab = S.buildTab || "store";
   let html = '<div class="build-head">'
-    + '<div class="build-title-row"><h3>BUILD</h3><span>Store, stored cabinets, carpet &amp; floor size</span></div>'
+    + '<div class="build-title-row"><h3>BUILD</h3><span>Store, stored cabinets, on the floor, carpet &amp; floor size</span></div>'
     + '<div class="build-tabs" role="tablist">'
     + '<button type="button" class="btab' + (tab === "store" ? " on" : "") + '" data-btab="store" role="tab">Store</button>'
     + '<button type="button" class="btab' + (tab === "cabinets" ? " on" : "") + '" data-btab="cabinets" role="tab">My cabinets' + (stored.length ? " · " + stored.length : "") + '</button>'
+    + '<button type="button" class="btab' + (tab === "floor" ? " on" : "") + '" data-btab="floor" role="tab">On the floor' + (floorMs.length ? " · " + floorMs.length : "") + '</button>'
     + '<button type="button" class="btab' + (tab === "decor" ? " on" : "") + '" data-btab="decor" role="tab">Decor</button>'
     + '<button type="button" class="btab' + (tab === "env" ? " on" : "") + '" data-btab="env" role="tab">Carpet &amp; floor size</button>'
     + '</div></div>';
@@ -1607,16 +1687,18 @@ function renderCustomize(side) {
           + '<button type="button" class="btn pri small place-stored">Place</button>'
           + '<button type="button" class="btn sec small sell-stored">Sell ' + money(g.buy_cost / 2) + '</button></div>';
       }).join("") : '<p class="muted" style="padding:12px 4px;font-size:12px">No stored cabinets right now.</p>');
+  } else if (tab === "floor") {
+    html += onFloorHtml(st, floorMs);
   } else if (tab === "decor") {
     html += '<div class="decor-placeholder"><b>Decor — Coming soon</b>Floor plants, velvet stanchions, signage and lounge props will live here in a future update.</div>';
   } else if (tab === "env") {
     const f = st.floor, nt = f.next_tier;
     html += '<div class="cz-sec" id="cz-carpets"><div class="cz-sec-h"><span>CASINO CARPET</span><b id="cz-carpet-now">' + esc(f.carpets.find((c) => c.id === f.carpet).name) + '</b></div>'
       + '<div class="carpet-list">' + f.carpets.map((c) => {
-        const cur = c.id === f.carpet, afford = st.bankroll >= c.cost;
-        return '<button type="button" class="carpet-opt' + (cur ? " on" : "") + '" data-carpet="' + c.id + '"' + (!cur && !c.owned && !afford ? " disabled" : "") + ' title="' + esc(c.name) + '">'
-          + '<img src="' + carpetSrc(c.id) + '" alt=""><span><b>' + esc(c.name) + '</b><small>Tier ' + c.tier + ' · ' + (cur ? "ON THE FLOOR" : c.owned ? "Owned · lay it free" : "Buy " + money(c.cost)) + '</small></span></button>';
-      }).join("") + '</div></div>'
+        const cur = c.id === f.carpet, prev = carpetPreviewing() && c.id === S.carpetPreview;
+        return '<button type="button" class="carpet-opt' + (cur ? " on" : "") + (prev ? " preview" : "") + '" data-carpet="' + c.id + '" title="' + esc(c.name) + (cur ? "" : " · click to preview on the floor") + '">'
+          + '<img src="' + carpetSrc(c.id) + '" alt=""><span><b>' + esc(c.name) + '</b><small>Tier ' + c.tier + ' · ' + (cur ? "ON THE FLOOR" : prev ? "PREVIEW · " : "") + (cur ? "" : c.owned ? "Owned · lay it free" : "Buy " + money(c.cost)) + '</small></span></button>';
+      }).join("") + '</div>' + carpetPreviewBar() + '</div>'
       + '<div class="cz-sec" id="cz-floor"><div class="cz-sec-h"><span>FLOOR SIZE</span><b id="cz-floor-now">' + f.cols + ' × ' + f.rows + ' · ' + esc(f.tier_name) + '</b></div>'
       + '<table class="cz-tiers">' + f.tiers.map((t) => '<tr class="' + (t.tier === f.tier ? "cur" : "") + '"><td>Tier ' + t.tier + ' · ' + esc(t.name) + '</td><td>' + t.cols + ' × ' + t.rows + ' · ' + t.tiles + ' tiles</td><td>' + (t.owned ? (t.tier === f.tier ? "NOW" : "Owned") : t.unlocked ? money(t.cost) : "Day " + t.unlock_day) + '</td></tr>').join("") + '</table>'
       + (nt ? '<button type="button" class="btn pri" id="cz-expand" style="width:100%"' + (!nt.unlocked || st.bankroll < nt.cost ? " disabled" : "") + '>EXPAND TO ' + nt.cols + ' × ' + nt.rows + ' · ' + money(nt.cost) + '</button>'
@@ -1664,8 +1746,10 @@ function renderCustomize(side) {
     + '<div><span>Floor size</span><b>' + st.floor.cols + ' × ' + st.floor.rows + '</b></div>'
     + '</div></div>';
   side.innerHTML = html;
+  restoreCzScroll(side, keepScroll);
   $$(".btab", side).forEach((b) => b.onclick = () => {
     S.buildTab = b.dataset.btab;
+    S.carpetPreview = null;                        // switching tabs drops an unbought carpet preview
     S.czSel = null;
     if (S.buildTab !== "store" && S.buildTab !== "cabinets") S.placing = null;
     renderAll();
@@ -1683,6 +1767,7 @@ function renderCustomize(side) {
       renderAll();
     });
   }
+  if (tab === "floor") wireOnFloor(side);
   if (tab === "cabinets") {
     $$(".place-stored", side).forEach((b) => b.onclick = () => {
       const uid = b.closest(".store-item").dataset.uid;
@@ -1719,11 +1804,19 @@ function renderCustomize(side) {
     if (isModular(g)) wireLook(g, m);
   }
   if (tab === "env") {
-    $$(".carpet-opt", side).forEach((b) => b.onclick = async () => {
-      const c = st.floor.carpets.find((x) => x.id === b.dataset.carpet); if (c.id === st.floor.carpet) return;
-      const j = await act("/api/carpet", { carpet: c.id });
-      if (j) toast(j.result.paid ? ("Bought " + c.name + " carpet for " + money(j.result.paid)) : (c.name + " carpet laid"));
+    $$(".carpet-opt", side).forEach((b) => b.onclick = () => {
+      const c = st.floor.carpets.find((x) => x.id === b.dataset.carpet);
+      S.carpetPreview = c.id === st.floor.carpet ? null : c.id;   // preview only; nothing is bought or laid yet
+      renderAll();
     });
+    const cb = $("#carpet-buy", side);
+    if (cb) cb.onclick = async () => {
+      const c = st.floor.carpets.find((x) => x.id === S.carpetPreview); if (!c) return;
+      const j = await act("/api/carpet", { carpet: c.id });
+      if (j) { S.carpetPreview = null; renderAll(); toast(j.result.paid ? ("Bought " + c.name + " carpet for " + money(j.result.paid)) : (c.name + " carpet laid")); }
+    };
+    const cc = $("#carpet-cancel", side);
+    if (cc) cc.onclick = () => { S.carpetPreview = null; renderAll(); };
     const ex = $("#cz-expand");
     if (ex) ex.onclick = async () => {
       const nt = st.floor.next_tier;
@@ -1769,8 +1862,6 @@ function wire() {
   };
   $("#btn-menu").onclick = () => { if (S.running) return; show("setup"); renderSetup(); };
   $("#btn-play-buy").onclick = () => enterCustomize(null, "store");
-  $("#btn-play-stored").onclick = () => enterCustomize(null, "cabinets");
-  $("#btn-customize").onclick = () => (S.tool === "customize" ? exitCustomize() : enterCustomize(null, "store"));
   $("#btn-floor-stats").onclick = () => { S.statsOpen = !S.statsOpen; syncChrome(); };
   $("#btn-close-stats").onclick = () => { S.statsOpen = false; syncChrome(); };
   $("#btn-zoom-in").onclick = () => { S.zoom = Math.min(2.0, Math.round((S.zoom + 0.15) * 100) / 100); fitFloor(); };
