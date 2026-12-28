@@ -2,18 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Casino Tycoon — Operator Demo v1</title>
+<title>casinoTYCOON</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/web/app.css">
 <link rel="stylesheet" href="/web/landscape.css">
 <script src="http://127.0.0.1:43170/skins/dsc-load.js" data-rom="elle.cty" data-pick></script>
+<link rel="stylesheet" href="/web/rw-shell.css?v=1">
 </head>
 <body class="cty-landscape">
 <!-- DSC ROM frame: follows the OS theme -->
-<header class="dex-shell" data-deck-chrome data-deck-drag data-deck-drag-root data-deck-controls="min,max,close">
+<header class="dex-shell rw-win-bar" data-rw-standalone-header data-deck-chrome data-deck-drag data-deck-drag-root data-deck-controls="min,max,close">
   <span class="dex-shell-spine" aria-hidden="true"></span>
-  <span class="chip dex-shell-chip" data-deck-menu title="elle.cty · Menu">CTY</span>
-  <b class="dex-shell-mark" data-shell-stamp="CASINO TYCOON">Casino Tycoon</b>
+  <span class="rw-cart-btn dex-shell-chip" data-deck-menu data-tip="casinoTYCOON menu" aria-label="casinoTYCOON menu"><img class="rw-cart-dark" src="/web/assets/icons/dark/casinoTYCOON_64.png" alt="" aria-hidden="true"><img class="rw-cart-light" src="/web/assets/icons/light/casinoTYCOON_64.png" alt="" aria-hidden="true"></span>
+  <b class="rw-win-title dex-shell-mark">casinoTYCOON</b>
   <span class="cty-shell-spacer"></span>
   <span class="dex-shell-tape" aria-hidden="true"></span>
   <div data-deck-window-controls></div>
@@ -195,5 +196,6 @@
 <script src="/web/icons.js"></script>
 <script src="/web/modular.js"></script>
 <script src="/web/app.js"></script>
+<script src="/web/rw-shell.js?v=1" data-rom-name="casinoTYCOON" data-rom-id="elle.cty"></script>
 </body>
 </html>
