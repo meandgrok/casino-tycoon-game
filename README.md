@@ -15,6 +15,12 @@ isometric floor, set each machine's RTP and bets, run the day while guests from 
 archetypes walk in and choose machines, and read the KPIs per machine and per day.
 Modular cabinets can be recoloured and given your own topper and belly art.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/casinotycoon-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/casinotycoon-light.png">
+  <img alt="casinoTYCOON showing guests gathered around slot machines on the floor of The Velvet Moon casino." src="docs/screenshots/casinotycoon-light.png" width="100%">
+</picture>
+
 Port: **43420** (loopback only, `127.0.0.1`).
 
 ## Quick start
