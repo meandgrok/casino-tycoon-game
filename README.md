@@ -1,4 +1,8 @@
-![CASINO TYCOON](header.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner/casinotycoon-banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/banner/casinotycoon-banner-light.png">
+  <img alt="casinoTYCOON: Run your own casino floor, from placing cabinets to reading the day." src="docs/banner/casinotycoon-banner-light.png" width="100%">
+</picture>
 
 # Casino Tycoon · elle.cty
 
