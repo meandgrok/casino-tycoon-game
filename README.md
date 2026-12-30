@@ -92,3 +92,22 @@ the browser does not need it.
 
 Your casinos, KPI exports and uploaded cabinet art are saved in `prod/cty_sys/saves/`,
 `prod/cty_sys/exports/` and `prod/cty_sys/custom-art/`. These stay on your computer.
+
+## Three-quarter floor
+
+The floor is a straight-on, three-quarter top-down room. Every cabinet faces the viewer, with a stool in front of each seat. The single artwork mapping is `prod/cty_sys/web/assets-map.js`.
+
+| Spot | Bank layout | Unlocks |
+|---|---|---|
+| S1 Main Row | Row of 4 (also progressive, carousel or end-cap) | Tier 1 |
+| S2 West End-Cap | End-cap pair | Tier 2 |
+| S3 Center Carousel | Three-seat jackpot carousel with marquee, or end-cap pair | Tier 2 |
+| S4 East End-Cap | End-cap pair | Tier 2 |
+| S5 Grand Row | Row of 6 or a smaller single-row bank | Tier 3 |
+| S6 East Progressive | Four-seat progressive bank under one jackpot ticker, or another suitable single-row bank | Tier 3 |
+| S7 Twin Rows Hall | Two forward-facing rows of 5 separated by a walking aisle, or a smaller single-row bank | Tier 4 |
+| S8 VIP Row | Progressive bank or another suitable single-row bank | Tier 4 |
+
+Each seat remains an individual machine. Buying a bank costs the game's normal machine price multiplied by the number of seats; daily upkeep is likewise charged per seat. Selling a bank refunds half its purchase price. RTP, bet range and cabinet trope apply to every seat in the bank. Stored banks cost no upkeep.
+
+Loading a v0.1.1 save through the game UI migrates its machines into these banks, preserving history. Machines that do not fit go into storage. The API only migrates a save when `/api/load` receives `"migrate_banks": true`.

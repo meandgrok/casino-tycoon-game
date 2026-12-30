@@ -177,11 +177,25 @@ class Handler(BaseHTTPRequestHandler):
                     slug = b.get("slug")
                     g = engine.Game(data(), storage.load_state(slug))
                     g.owns_save = slug
+                    if b.get("migrate_banks"):
+                        g.migrate_to_banks()
                     GAME["g"] = g
                     return self.send(200, {"state": g.view()})
                 g = self.game()
                 if p == "/api/buy":
                     m = g.buy(b.get("game"), b.get("x"), b.get("y"), b.get("facing"))
+                elif p == "/api/buy-bank":
+                    m = g.buy_bank(b.get("game"), b.get("spot_id"), b.get("shape"), b.get("trope"))
+                elif p == "/api/move-bank":
+                    m = g.move_bank(b.get("bank_id"), b.get("spot_id"))
+                elif p == "/api/store-bank":
+                    m = g.store_bank(b.get("bank_id"))
+                elif p == "/api/sell-bank":
+                    m = {"refund": g.sell_bank(b.get("bank_id"))}
+                elif p == "/api/bank-config":
+                    m = g.set_bank_config(b.get("bank_id"), b.get("rtp"), b.get("min_bet"), b.get("max_bet"), b.get("preset"), b.get("trope"))
+                elif p == "/api/migrate-banks":
+                    m = g.migrate_to_banks()
                 elif p == "/api/move":
                     m = g.move(b.get("uid"), b.get("x"), b.get("y"), b.get("facing"))
                 elif p == "/api/rotate":

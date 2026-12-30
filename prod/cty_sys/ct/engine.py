@@ -48,6 +48,60 @@ CARPETS = (
     {"id": "neon-miami-teal", "name": "Neon Miami Teal", "tier": 5, "cost": 20000},
 )
 DEFAULT_CARPET = "classic-burgundy"
+
+# ---------------------------------------------------------------- Three-Quarter Look: fixed bank spots & 6 trope cabinets
+TROPES = ("fruit", "wheel", "buffalo", "dragon", "pharaoh", "progressive")
+TROPE_BY_GAME = {
+    "Static Hour": "fruit",
+    "Hot Dog Jackpot": "wheel",
+    "Dolphin Reef": "buffalo",
+    "Wire Garden": "buffalo",
+    "Night Market": "dragon",
+    "Lost & Found": "pharaoh",
+    "Dust Archive": "pharaoh",
+    "Moon Pawnshop": "progressive",
+}
+BANK_SHAPES = {
+    "row4": {"id": "row4", "name": "Straight Row of 4", "seats": 4, "w": 4, "h": 1,
+             "offsets": [[0, 0], [1, 0], [2, 0], [3, 0]], "shared_ticker": False, "marquee_back": False,
+             "desc": "4 front-facing cabinets in one sleek row"},
+    "endcap2": {"id": "endcap2", "name": "End-Cap Pair", "seats": 2, "w": 2, "h": 1,
+                "offsets": [[0, 0], [1, 0]], "shared_ticker": False, "marquee_back": False,
+                "desc": "2 front-facing cabinets with side stools"},
+    "prog4": {"id": "prog4", "name": "Progressive Bank", "seats": 4, "w": 4, "h": 1,
+              "offsets": [[0, 0], [1, 0], [2, 0], [3, 0]], "shared_ticker": True, "marquee_back": False,
+              "desc": "4 front-facing cabinets under one shared jackpot ticker"},
+    "carousel3": {"id": "carousel3", "name": "Jackpot Carousel", "seats": 3, "w": 3, "h": 1,
+                  "offsets": [[0, 0], [1, 0], [2, 0]], "shared_ticker": False, "marquee_back": True,
+                  "desc": "3 front-facing seats backed by a gold-star jackpot marquee"},
+    "row6": {"id": "row6", "name": "Straight Row of 6", "seats": 6, "w": 6, "h": 1,
+             "offsets": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]], "shared_ticker": False, "marquee_back": False,
+             "desc": "6 front-facing cabinets along the grand aisle"},
+    "double10": {"id": "double10", "name": "Twin Forward Rows", "seats": 10, "w": 5, "h": 3,
+                 "offsets": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2]],
+                 "shared_ticker": False, "marquee_back": False,
+                 "desc": "Two forward-facing rows of 5 with a walking aisle between them"},
+}
+BANK_SPOTS = (
+    {"id": "S1", "name": "Main Row", "x": 2, "y": 1, "w": 4, "h": 1, "unlock_tier": 1,
+     "shapes": ["row4", "prog4", "carousel3", "endcap2"], "default_shape": "row4"},
+    {"id": "S2", "name": "West End-Cap", "x": 1, "y": 4, "w": 2, "h": 1, "unlock_tier": 2,
+     "shapes": ["endcap2"], "default_shape": "endcap2"},
+    {"id": "S3", "name": "Center Carousel", "x": 5, "y": 4, "w": 3, "h": 1, "unlock_tier": 2,
+     "shapes": ["carousel3", "endcap2"], "default_shape": "carousel3"},
+    {"id": "S4", "name": "East End-Cap", "x": 7, "y": 1, "w": 2, "h": 1, "unlock_tier": 2,
+     "shapes": ["endcap2"], "default_shape": "endcap2"},
+    {"id": "S5", "name": "Grand Row", "x": 1, "y": 6, "w": 6, "h": 1, "unlock_tier": 3,
+     "shapes": ["row6", "row4", "prog4", "carousel3", "endcap2"], "default_shape": "row6"},
+    {"id": "S6", "name": "East Progressive", "x": 9, "y": 4, "w": 4, "h": 1, "unlock_tier": 3,
+     "shapes": ["prog4", "row4", "carousel3", "endcap2"], "default_shape": "prog4"},
+    {"id": "S7", "name": "Twin Rows Hall", "x": 8, "y": 6, "w": 5, "h": 3, "unlock_tier": 4,
+     "shapes": ["double10", "row4", "prog4", "carousel3", "endcap2"], "default_shape": "double10"},
+    {"id": "S8", "name": "VIP Row", "x": 10, "y": 1, "w": 4, "h": 1, "unlock_tier": 4,
+     "shapes": ["prog4", "row4", "carousel3", "endcap2"], "default_shape": "prog4"},
+)
+BANK_SPOT_BY_ID = {s["id"]: s for s in BANK_SPOTS}
+
 BET_PRESETS = (
     {"id": "penny", "name": "Penny", "min_bet": 0.25, "max_bet": 2.0},
     {"id": "standard", "name": "Standard", "min_bet": 1.0, "max_bet": 5.0},
@@ -317,6 +371,8 @@ class Game:
             if is_modular(m.get("game")):          # saves from before the modular kit have no look: game defaults
                 for k in LOOK_KEYS:
                     m[k] = (check_art_ref if k.endswith("_art") else check_hex)(m.get(k), f"{m.get('uid')}: {k}")
+        state.setdefault("banks", [])
+        state.setdefault("next_bank_id", len(state["banks"]) + 1)
         self.cat = {g["game"]: g for g in data["catalog"]}
         self.last_timeline = None
         self.dirty = False          # unsaved progress since the last save/load
@@ -337,7 +393,7 @@ class Game:
             "difficulty": diff, "bankroll": start_cash, "start_bankroll": start_cash, "next_uid": 1,
             "machines": [], "trends": [], "returning_grandmas": 0, "day_ledger": [],
             "rivals": [{"name": n, "total": 0} for n, _ in RIVALS], "history": [], "newsletters": [],
-            "ui_theme": ui_theme, "floor_tier": 1, "carpet": DEFAULT_CARPET, "carpets_owned": [DEFAULT_CARPET],
+            "ui_theme": ui_theme, "floor_tier": 1, "carpet": DEFAULT_CARPET, "carpets_owned": [DEFAULT_CARPET], "banks": [], "next_bank_id": 1,
         }
         return cls(data, state)
 
@@ -565,6 +621,230 @@ class Game:
         self.state["carpet"] = carpet
         self.dirty = True
         return {"carpet": carpet, "paid": paid}
+
+
+    # ------------------------------------------------------- Three-Quarter Look: fixed-spot banks
+    def bank(self, bank_id):
+        for b in self.state.setdefault("banks", []):
+            if b["id"] == bank_id:
+                return b
+        raise ActionError(f"no bank {bank_id}")
+
+    def bank_spots_view(self):
+        cols, rows, _, _ = self.layout()
+        tier = self.state.get("floor_tier", 1)
+        by_spot = {b["spot_id"]: b["id"] for b in self.state.get("banks", []) if b.get("spot_id") and not b.get("stored")}
+        out = []
+        for s in BANK_SPOTS:
+            # Show every spot whose footprint fits inside the current room (including locked next-tier spots!)
+            # Show unlocked spots + next-tier locked spots (keep S4 hidden on Tier 1 so Tier 1 has 2 clean padlock spots flanking the entrance)
+            if s["x"] + s["w"] <= cols and s["y"] + s["h"] <= rows:
+                if s["unlock_tier"] > tier + 1:
+                    continue
+                if tier == 1 and s["id"] == "S4":
+                    continue
+                out.append({
+                    **s,
+                    "locked": s["unlock_tier"] > tier,
+                    "bank_id": by_spot.get(s["id"]),
+                })
+        return out
+
+    def locked_spot_tiles(self):
+        out = set()
+        for s in self.bank_spots_view():
+            if s["locked"]:
+                for dx in range(s["w"]):
+                    for dy in range(s["h"]):
+                        out.add((s["x"] + dx, s["y"] + dy))
+        return out
+
+    def buy_bank(self, game, spot_id, shape=None, trope=None):
+        if game not in self.cat:
+            raise ActionError(f"unknown game {game}")
+        g = self.cat[game]
+        if not self.unlocked(game):
+            raise ActionError(f"{game} unlocks on Day {g['unlock_day']}")
+        spot = BANK_SPOT_BY_ID.get(spot_id)
+        if not spot:
+            raise ActionError(f"unknown bank spot {spot_id}")
+        tier = self.state.get("floor_tier", 1)
+        if spot["unlock_tier"] > tier:
+            raise ActionError(f"{spot['name']} unlocks at Floor Tier {spot['unlock_tier']}")
+        if any(b.get("spot_id") == spot_id and not b.get("stored") for b in self.state.setdefault("banks", [])):
+            raise ActionError(f"{spot['name']} already has a bank")
+        shape = shape or spot["default_shape"]
+        if shape not in BANK_SHAPES or shape not in spot["shapes"]:
+            raise ActionError(f"bank shape {shape} does not fit {spot['name']}")
+        sh = BANK_SHAPES[shape]
+        seats = sh["seats"]
+        total_cost = seats * g["buy_cost"]
+        if self.state["bankroll"] < total_cost:
+            raise ActionError(f"not enough cash (need ${total_cost:,})")
+        tr = trope if trope in TROPES else TROPE_BY_GAME.get(game, "fruit")
+        # Verify all seat tiles are clear
+        for dx, dy in sh["offsets"]:
+            self.check_tile(spot["x"] + dx, spot["y"] + dy)
+        bid = f"B{self.state.setdefault('next_bank_id', 1)}"
+        self.state["next_bank_id"] += 1
+        uids = []
+        for idx, (dx, dy) in enumerate(sh["offsets"]):
+            uid = f"M{self.state['next_uid']}"
+            self.state["next_uid"] += 1
+            m = {
+                "uid": uid, "game": game, "x": spot["x"] + dx, "y": spot["y"] + dy,
+                "stored": False, "rtp": g["default_rtp"], "facing": "sw",
+                "history": [], "bought_day": self.state["day"], "placed_day": self.state["day"],
+                "bank_id": bid, "spot_id": spot_id, "bank_shape": shape, "seat_index": idx, "trope": tr,
+            }
+            m["min_bet"], m["max_bet"] = default_bets(g["avg_bet"])
+            if is_modular(game):
+                m.update({k: None for k in LOOK_KEYS})
+            self.state["machines"].append(m)
+            self.state["bankroll"] -= g["buy_cost"]
+            self.ledger("buy", game, -g["buy_cost"], uid)
+            uids.append(uid)
+        b = {
+            "id": bid, "spot_id": spot_id, "shape": shape, "game": game,
+            "uids": uids, "trope": tr, "stored": False,
+            "jackpot_pool": 1000 if (sh["shared_ticker"] or sh["marquee_back"]) else 0,
+        }
+        self.state["banks"].append(b)
+        self.dirty = True
+        return b
+
+    def move_bank(self, bank_id, target_spot_id):
+        b = self.bank(bank_id)
+        spot = BANK_SPOT_BY_ID.get(target_spot_id)
+        if not spot:
+            raise ActionError(f"unknown bank spot {target_spot_id}")
+        tier = self.state.get("floor_tier", 1)
+        if spot["unlock_tier"] > tier:
+            raise ActionError(f"{spot['name']} unlocks at Floor Tier {spot['unlock_tier']}")
+        if b["shape"] not in spot["shapes"]:
+            raise ActionError(f"{BANK_SHAPES[b['shape']]['name']} does not fit {spot['name']}")
+        if any(x["id"] != bank_id and x.get("spot_id") == target_spot_id and not x.get("stored") for x in self.state["banks"]):
+            raise ActionError(f"{spot['name']} already has a bank")
+        sh = BANK_SHAPES[b["shape"]]
+        own_uids = set(b["uids"])
+        occ = self.occupied()
+        for dx, dy in sh["offsets"]:
+            tx, ty = spot["x"] + dx, spot["y"] + dy
+            what = occ.get((tx, ty))
+            if what is not None and what not in own_uids:
+                raise ActionError("spot tile is occupied")
+        for idx, uid in enumerate(b["uids"]):
+            m = self.machine(uid)
+            dx, dy = sh["offsets"][idx]
+            if m["stored"]:
+                m["placed_day"] = self.state["day"]
+            m.update({"x": spot["x"] + dx, "y": spot["y"] + dy, "stored": False, "facing": "sw",
+                      "spot_id": target_spot_id, "bank_id": bank_id, "bank_shape": b["shape"], "seat_index": idx})
+        b["spot_id"] = target_spot_id
+        b["stored"] = False
+        self.dirty = True
+        return b
+
+    def store_bank(self, bank_id):
+        b = self.bank(bank_id)
+        for uid in b["uids"]:
+            m = self.machine(uid)
+            m["stored"], m["x"], m["y"], m["spot_id"] = True, None, None, None
+        b["spot_id"] = None
+        b["stored"] = True
+        self.dirty = True
+        return b
+
+    def sell_bank(self, bank_id):
+        b = self.bank(bank_id)
+        refund = 0
+        for uid in list(b["uids"]):
+            refund += self.sell(uid)
+        self.state["banks"] = [x for x in self.state["banks"] if x["id"] != bank_id]
+        self.dirty = True
+        return refund
+
+    def set_bank_config(self, bank_id, rtp=None, min_bet=None, max_bet=None, preset=None, trope=None):
+        b = self.bank(bank_id)
+        if trope is not None:
+            if trope not in TROPES:
+                raise ActionError("unknown cabinet trope " + str(trope))
+            b["trope"] = trope
+        for uid in b["uids"]:
+            if rtp is not None:
+                self.set_rtp(uid, rtp)
+            if min_bet is not None or max_bet is not None or preset is not None:
+                self.set_bet(uid, min_bet, max_bet, preset)
+            if trope is not None:
+                self.machine(uid)["trope"] = trope
+        self.dirty = True
+        return b
+
+    def migrate_to_banks(self):
+        """Migrate legacy free-placed saves (v0.1.1 and earlier) into fixed-spot front-facing banks.
+        Preserves every machine's uid, game, rtp, bets, and full daily history; any overflow machines go to storage."""
+        banks = self.state.setdefault("banks", [])
+        self.state.setdefault("next_bank_id", len(banks) + 1)
+        banked_uids = {uid for b in banks for uid in b.get("uids", [])}
+        unbanked = [m for m in self.floor_machines() if m["uid"] not in banked_uids]
+        if not unbanked:
+            return {"migrated": 0, "banks_created": 0, "stored_overflow": 0}
+        # Group unbanked floor machines by game (preserving order, largest groups first)
+        groups = {}
+        for m in unbanked:
+            groups.setdefault(m["game"], []).append(m)
+        ordered = sorted(groups.values(), key=lambda grp: -len(grp))
+        # Available unlocked spots on current tier
+        tier = self.state.get("floor_tier", 1)
+        taken_spots = {b["spot_id"] for b in banks if b.get("spot_id") and not b.get("stored")}
+        avail_spots = [s for s in BANK_SPOTS if s["unlock_tier"] <= tier and s["id"] not in taken_spots]
+        # Flatten into chunks that fit unlocked spots, preferring matching shapes
+        remaining = [m for grp in ordered for m in grp]
+        migrated = 0
+        banks_created = 0
+        for spot in avail_spots:
+            if not remaining:
+                break
+            # Pick best fitting shape for how many machines remain
+            n = len(remaining)
+            cand_shapes = [BANK_SHAPES[sid] for sid in spot["shapes"]]
+            # Prefer a shape whose seats <= n (largest first), else smallest shape if n >= 1 (pad? no, only use real machines)
+            fitting = [sh for sh in cand_shapes if sh["seats"] <= n]
+            if fitting:
+                sh = max(fitting, key=lambda s: s["seats"])
+                take = remaining[:sh["seats"]]
+                remaining = remaining[sh["seats"]:]
+            else:
+                # Partial fill of smallest shape on this spot (preserve player's machines on floor!)
+                sh = min(cand_shapes, key=lambda s: s["seats"])
+                take = remaining
+                remaining = []
+            bid = f"B{self.state['next_bank_id']}"
+            self.state["next_bank_id"] += 1
+            tr = TROPE_BY_GAME.get(take[0]["game"], "fruit")
+            uids = []
+            for idx, m in enumerate(take):
+                dx, dy = sh["offsets"][idx]
+                m.update({"x": spot["x"] + dx, "y": spot["y"] + dy, "stored": False, "facing": "sw",
+                          "bank_id": bid, "spot_id": spot["id"], "bank_shape": sh["id"], "seat_index": idx,
+                          "trope": m.get("trope") or TROPE_BY_GAME.get(m["game"], "fruit")})
+                uids.append(m["uid"])
+                migrated += 1
+            banks.append({
+                "id": bid, "spot_id": spot["id"], "shape": sh["id"], "game": take[0]["game"],
+                "uids": uids, "trope": tr, "stored": False,
+                "jackpot_pool": 1000 if (sh["shared_ticker"] or sh["marquee_back"]) else 0,
+            })
+            banks_created += 1
+        # Any overflow machines that couldn't fit on current tier's unlocked spots go safely to storage
+        stored_overflow = 0
+        for m in remaining:
+            m["stored"], m["x"], m["y"] = True, None, None
+            m["facing"] = "sw"
+            stored_overflow += 1
+        if migrated or stored_overflow:
+            self.dirty = True
+        return {"migrated": migrated, "banks_created": banks_created, "stored_overflow": stored_overflow}
 
     # ------------------------------------------------------- Pass 9: aisles
     def open_tiles(self):
@@ -1233,7 +1513,9 @@ class Game:
                 "entrance": {"x": ent[0], "y": ent[1]}, "cashier_queue": {"x": cols - 1, "y": 1},
                 "tier": tier, "tier_name": FLOOR_TIERS[tier - 1]["name"], "tiers": tiers,
                 "next_tier": tiers[tier] if tier < len(FLOOR_TIERS) else None,
-                "carpet": st["carpet"], "carpets": [{**c, "owned": c["id"] in st["carpets_owned"]} for c in CARPETS]}
+                "carpet": st["carpet"], "carpets": [{**c, "owned": c["id"] in st["carpets_owned"]} for c in CARPETS],
+                "name": FLOOR_TIERS[tier - 1]["name"], "tiles": cols * rows, "bet_presets": list(BET_PRESETS),
+                "bank_spots": self.bank_spots_view(), "bank_shapes": BANK_SHAPES, "tropes": list(TROPES)}
 
     def standing(self):
         """Casino & Rivals: your casino's numbers beside the three rival houses (their numbers grow with the days played)."""
@@ -1282,8 +1564,10 @@ class Game:
         return {
             "name": st["name"], "slug": st["slug"], "seed": st["seed"], "day": day, "bankroll": st["bankroll"],
             "start_bankroll": st["start_bankroll"],
-            "machines": [{**m, "coord": None if m["stored"] else coord(m["x"], m["y"]), "reach": reach.get(m["uid"]),
+            "machines": [{**m, "trope": m.get("trope") or TROPE_BY_GAME.get(m.get("game"), "fruit"),
+                          "coord": None if m["stored"] else coord(m["x"], m["y"]), "reach": reach.get(m["uid"]),
                           "bet_preset": bet_preset_of(m.get("min_bet"), m.get("max_bet"))} for m in st["machines"]],
+            "banks": st.get("banks", []),
             "catalog": cat, "ui_theme": st["ui_theme"],
             "floor": self.floor_view(),
             "bet_presets": list(BET_PRESETS), "bet_steps": list(BET_STEPS), "wallets": WALLETS,

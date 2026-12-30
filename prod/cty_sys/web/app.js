@@ -38,10 +38,15 @@ async function walkInit() {
   return WALK;
 }
 const guestSrc = (l) => WALK.path + l.file;
-function guestBox(arch) {                 // the figure's box on the floor, relative to its feet (px at half size)
+function guestBox(arch, seated = false) {
   const l = ARCH_LOOK[arch] || ARCH_LOOK.Tourist;
-  const h = (GUEST_FOOT_ROW + 1 - l.top) / 2;
-  return { l, w: (l.x1 - l.x0 + 1) / 2, h, dx: (l.feetX - l.x0) / 2 };
+  const K = typeof S !== "undefined" && S && S.st ? tqScale() : 1;
+  const factor = 0.40 * Math.max(K, 0.82);
+  if (seated) {
+    const f = 0.37 * Math.max(K, 0.82);
+    return { l, w: 256 * f, h: 320 * f, dx: 128 * f, foot: 300 * f, head: 70 * f };
+  }
+  return { l, w: 224 * factor, h: 272 * factor, dx: 112 * factor, foot: 256 * factor, head: 38 * factor };
 }
 /* Floor heading from a move in grid units: +u runs down-right on screen (se), +v down-left (sw). */
 function headingOf(du, dv) {
@@ -50,12 +55,26 @@ function headingOf(du, dv) {
 }
 const OPPOSITE = { se: "nw", sw: "ne", nw: "se", ne: "sw" };     // a guest at a cabinet faces back toward its screen
 /* Show one frame of a guest's sheet: floor heading -> sheet row, column = frame index. */
-function setGuestFrame(x, heading, col) {
-  if (x.heading === heading && x.col === col) return;
+function setGuestFrame(x, heading, col, seated = false) {
+  // Strict view rule: seated patrons and walkers always show their front to the camera.
+  const frames = [0, 1, 2, 1];
+  const frame = Math.abs(Math.round(col || 0)) % frames.length;
+  const arch = x.g ? x.g.arch : "Tourist";
+  const walking = x.el.classList.contains("walking");
+  const src = window.CT_ASSETS.patronSrc(arch, seated, "down", walking ? frames[frame] : 1);
+  const pose = seated ? "seated" : "standing";
+  if (x.pose !== pose || !x.gb || x.gbScale !== tqScale()) {
+    const gb = guestBox(arch, seated);
+    x.gb = gb; x.pose = pose; x.gbScale = tqScale();
+    x.el.style.width = gb.w + "px"; x.el.style.height = gb.h + "px";
+    x.el.dataset.dx = gb.dx; x.el.dataset.h = gb.h;
+    x.hd = gb.foot - gb.head + 3;
+  }
+  if (x.sheetImg.getAttribute("src") !== src) x.sheetImg.setAttribute("src", src);
   x.heading = heading; x.col = col;
-  const row = WALK.rows.indexOf(WALK.screen_to_row[heading] || heading);
-  x.sheetImg.style.transform = `translate(${-col * WALK.frame[0] / 2}px, ${-row * WALK.frame[1] / 2}px)`;
-  x.el.dataset.dir = heading; x.el.dataset.row = WALK.rows[row]; x.el.dataset.frame = col;
+  x.el.dataset.dir = "front"; x.el.dataset.row = seated ? "seated" : "down"; x.el.dataset.frame = String(frame);
+  x.el.dataset.pose = pose;
+  x.el.dataset.file = src;
 }
 const TICKS = 600;
 /* Floor projection, calibrated to the painted cabinet bases (256x512 art, shown at 128x256).
@@ -68,14 +87,19 @@ const TICKS = 600;
    So the anchor is exact now: the half-size sprite's bottom pixel row (253) ends on the tile's front vertex, i.e. the tile centre is
    254 - 25 = 229 px (CAB_FOOT) down the sprite. Bespoke bases fill the whole diamond (side corners on the tile's side vertices);
    the Upright v1 plinth is 0.93 of a tile wide by design, sharing the same front vertex. */
-const TILE_W = 112, TILE_H = 50;                 // carpet diamond; TILE_H / TILE_W = 0.446 (edge angle 24.1 deg, see the calibration note)
+const TILE_W = 86, TILE_H = 78;                  // straight-on three-quarter top-down rectangular carpet grid (no isometric!)
+const WALL_H = 120, SIDE_PAD = 30, BOT_PAD = 50;
 const HW = TILE_W / 2, HH = TILE_H / 2;
-/* Pass 9: the floor can grow (9x7 > 11x8 > 13x9 > 15x10), so the stage geometry follows the open casino's floor. */
-let FLOOR_COLS = 9, FLOOR_ROWS = 7, OX = 0, STAGE_W = 0, STAGE_H = 0;
-const OY = 210;                                  // stage position of the iso origin (tile 0,0 top corner): OX = rows * HW
-function setGeometry(cols, rows) { FLOOR_COLS = cols; FLOOR_ROWS = rows; OX = rows * HW; STAGE_W = (cols + rows) * HW; STAGE_H = OY + (cols + rows) * HH + 62; }
-setGeometry(9, 7);
-/* Pass 9 carpets: Classic Burgundy is Lilah's painted tile; the four upgrades are drawn as crisp SVG tiles in their own palettes. */
+let FLOOR_COLS = 9, FLOOR_ROWS = 7;              // active floor dimensions (grows across the 4 floor tiers)
+let OX = SIDE_PAD, OY = WALL_H;
+let STAGE_W = FLOOR_COLS * TILE_W + SIDE_PAD * 2, STAGE_H = FLOOR_ROWS * TILE_H + WALL_H + BOT_PAD;
+function setGeometry(cols, rows) {
+  FLOOR_COLS = cols; FLOOR_ROWS = rows;
+  OX = SIDE_PAD; OY = WALL_H;
+  STAGE_W = cols * TILE_W + SIDE_PAD * 2;
+  STAGE_H = rows * TILE_H + WALL_H + BOT_PAD;
+}
+
 const CARPET_ART = {
   "royal-emerald": ["#0b3f2b", "#11573c", "#e0bb5e", ""],
   "midnight-sapphire": ["#0d1638", "#17275e", "#c3d0f7", ""],
@@ -98,7 +122,7 @@ const SPEED_TPS = 6; // ticks per second at 1x: a full day is 100 s at normal sp
    93 x 50, so the base sits inside its tile (front and back vertices on the tile's, sides inset) with its centre on the tile centre. */
 const CASHIER_ART = { file: "floor_cashier-booth-256x512.png", w: 256, h: 512, cx: 127, cy: 447 }, CASH_K = 0.415;
 /* Where guests queue at the cage: its window faces sw (+y), so they stand on the tile in front of it, spread across it. */
-const CASH_SPOTS = [[0.5, 1.22], [0.2, 1.36], [0.8, 1.36], [0.36, 1.6], [0.64, 1.6], [0.12, 1.7], [0.88, 1.7], [0.5, 1.88]];
+const CASH_SPOTS = [[0.45, 1.25], [0.45, 1.95], [0.45, 2.65], [0.45, 3.35], [0.45, 1.6], [0.45, 2.3], [0.45, 3.0], [0.45, 3.7]];
 /* Chess-style floor coordinates: column letter = x (A = 0), row number = y + 1. Same rule as engine.coord. */
 const COORD_COLS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const coordAt = (x, y) => (x == null || y == null || x < 0 || y < 0 || x >= COORD_COLS.length ? null : COORD_COLS[x] + (y + 1));
@@ -123,18 +147,17 @@ const FACE_NAME = { se: "SE", sw: "SW", nw: "NW", ne: "NE" };
 const facingOf = (m) => (FRONT[m?.facing] ? m.facing : "se");
 /* Dolphin Reef, Night Market, Hot Dog Jackpot and Dust Archive sit on Lilah's Upright v1 modular chassis instead: their sprite is
    composited in the browser (web/modular.js) from the kit layers plus that cabinet's own look (body / LED colour, topper / belly art). */
-function cabImg(g, facing = "se", m = null) {
-  if (isModular(g)) return modSrc(g, FRONT[facing] ? facing : "se", m);
-  return P(`cabinet_${slug(g.cabinet_art)}_${FRONT[facing] ? facing : "se"}.png`);
+function cabImg(g, facing = "sw", m = null, lit = false) {
+  if (window.CT_ASSETS && g) return window.CT_ASSETS.cabinetSrc(g.game, m, !!lit);
+  return P(`cabinet_${slug(g.cabinet_art)}_sw.png`);
 }
 function thumbImg(g, m = null) {
-  if (isModular(g)) return cabImg(g, facingOf(m) === "sw" ? "sw" : "se", m);   // the front view, with its inserts
-  const s = slug(g.game);
-  return THEME_ART.includes(s) ? P(`ui_theme-art-${s}-256.png`) : cabImg(g, "se");
+  if (window.CT_ASSETS && g) return window.CT_ASSETS.cabinetSrc(g.game, m, false);
+  return cabImg(g, "sw", m, false);
 }
 
 /* ------------------------------------------------------------------ state */
-const S = { st: null, cat: {}, tool: "play", difficulty: "medium", statsOpen: false, zoom: 1, panX: 0, panY: 0, buildTab: "store", placing: null, moving: null, pFacing: "se", hover: null, selected: null, running: false,
+const S = { st: null, cat: {}, tool: "play", difficulty: "medium", statsOpen: false, zoom: 1, panX: 0, panY: 0, buildTab: "store", bankShape: "row4", movingBank: null, targetSpot: null, placing: null, moving: null, pFacing: "se", hover: null, selected: null, running: false,
   review: null, reviewDay: null, kpiOpen: new Set(), filter: "all", bpPeriod: "latest", unitBp: "today", sort: { key: "Net Win", dir: -1 }, lastRun: null, speed: 1 };
 
 async function api(path, body) {
@@ -210,7 +233,7 @@ async function renderSetup() {
   list.innerHTML = html || `<p class="muted">No saves yet.</p>`;
   $$(".save-row .load", list).forEach((b) => b.onclick = async () => {
     if (!(await discardOk("Loading another save"))) return;
-    const j = await act("/api/load", { slug: b.closest(".save-row").dataset.slug });
+    const j = await act("/api/load", { slug: b.closest(".save-row").dataset.slug, migrate_banks: true });
     if (j) { S.selected = null; S.czSel = null; S.placing = null; S.moving = null; S.tool = "play"; S.zoom = 1; S.panX = 0; S.panY = 0; show("floor-screen"); toast("Loaded saves/" + j.state.slug + ".yaml"); }
   });
   const r = $("#btn-resume"); if (r) r.onclick = () => { setState(state); show("floor-screen"); };
@@ -219,8 +242,8 @@ async function renderSetup() {
 
 /* ------------------------------------------------------------------ floor */
 /* Grid (u = x, v = y; tile x,y covers u x..x+1, v y..y+1) <-> stage pixels. Tile (x, y)'s top corner is isoToScreen(x, y). */
-const isoToScreen = (u, v) => ({ x: OX + (u - v) * HW, y: OY + (u + v) * HH });
-const screenToIso = (x, y) => { const a = (y - OY) / HH, b = (x - OX) / HW; return { u: (a + b) / 2, v: (a - b) / 2 }; };
+const isoToScreen = (u, v) => ({ x: OX + u * TILE_W, y: OY + v * TILE_H });
+const screenToIso = (x, y) => ({ u: (x - OX) / TILE_W, v: (y - OY) / TILE_H });
 const tileAt = (x, y) => { const { u, v } = screenToIso(x, y); return { x: Math.floor(u), y: Math.floor(v) }; };
 const scr = isoToScreen;
 /* Tile under a pointer event, found through the same projection the carpet is drawn with (null off the 9x7 floor). */
@@ -232,160 +255,301 @@ function pointerTile(ev) {
 const machineAt = (x, y) => S.st.machines.find((m) => !m.stored && m.x === x && m.y === y);
 const blockedAt = (x, y) => S.st.floor.blocked.find((b) => b.x === x && b.y === y);
 
+function tqScale() {
+  const c = S && S.st && S.st.floor ? S.st.floor.cols : 9;
+  return c >= 15 ? 0.76 : c >= 13 ? 0.80 : c >= 11 ? 0.88 : 1;
+}
+function paintCarpet(carp) {
+  if (!carp) return;
+  const id = carpetShown();
+  carp.dataset.carpet = id;
+  if (id === "classic-burgundy") {
+    carp.style.backgroundImage = 'url("' + window.CT_ASSETS.floor.carpet_burgundy + '")';
+    carp.style.backgroundSize = (TILE_W * 2) + "px " + (TILE_H * 2) + "px";
+  } else {
+    carp.style.backgroundImage = "";
+    carp.style.backgroundSize = "";
+  }
+}
 function buildFloorWalls(cols, rows) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.id = "floor-walls";
-  svg.setAttribute("width", String(STAGE_W));
-  svg.setAttribute("height", String(STAGE_H));
-  const T = scr(0, 0), R = scr(cols, 0), L = scr(0, rows);
-  const WH = 175;
-  const pt = (x, y) => x.toFixed(1) + "," + y.toFixed(1);
-  const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-  const poly = (pts, fill, stroke, sw) => {
-    const el = document.createElementNS(ns, "polygon");
-    el.setAttribute("points", pts.map((q) => pt(q.x, q.y)).join(" "));
-    if (fill) el.setAttribute("fill", fill);
-    if (stroke) { el.setAttribute("stroke", stroke); el.setAttribute("stroke-width", String(sw || 2)); }
-    svg.appendChild(el);
-  };
-  const line = (a, b, stroke, sw) => {
-    const el = document.createElementNS(ns, "line");
-    el.setAttribute("x1", a.x.toFixed(1)); el.setAttribute("y1", a.y.toFixed(1));
-    el.setAttribute("x2", b.x.toFixed(1)); el.setAttribute("y2", b.y.toFixed(1));
-    el.setAttribute("stroke", stroke); el.setAttribute("stroke-width", String(sw || 2));
-    svg.appendChild(el);
-  };
-  const band = (a, b, h0, h1, fill) => poly([
-    { x: a.x, y: a.y - h0 }, { x: b.x, y: b.y - h0 },
-    { x: b.x, y: b.y - h1 }, { x: a.x, y: a.y - h1 },
-  ], fill);
-  band(L, T, 0, WH, "#0b3e4c");
-  band(T, R, 0, WH, "#082e39");
-  band(L, T, 0, 22, "#051c23");
-  band(T, R, 0, 22, "#04151b");
-  line({ x: L.x, y: L.y - 22 }, { x: T.x, y: T.y - 22 }, "#a5814b", 2.5);
-  line({ x: T.x, y: T.y - 22 }, { x: R.x, y: R.y - 22 }, "#8c6b3d", 2.5);
-  for (const [p1, p2, fill, frame] of [[L, T, "#0a4654", "#78d2cd"], [T, R, "#083642", "#5aaaaa"]]) {
-    for (const t0 of [0.10, 0.30, 0.52, 0.74]) {
-      const a = lerp(p1, p2, t0), b = lerp(p1, p2, t0 + 0.15);
-      poly([
-        { x: a.x, y: a.y - 58 }, { x: b.x, y: b.y - 58 },
-        { x: b.x, y: b.y - 142 }, { x: a.x, y: a.y - 142 },
-      ], fill, frame, 2.5);
+  const A = window.CT_ASSETS;
+  const flW = cols * TILE_W, flH = rows * TILE_H;
+  const wallTop = 14, wallH = WALL_H - wallTop;
+  const chanCount = cols >= 13 ? 4 : cols >= 11 ? 3 : 2;
+  let chans = "";
+  for (let i = 0; i < chanCount; i++) {
+    const cx = OX + ((i + 0.5) / chanCount) * flW;
+    chans += '<img class="tq-chandelier" src="' + A.props.chandelier + '" alt="" style="left:' + cx + 'px">';
+  }
+  const entX = OX + (Math.floor(cols / 2) + 0.5) * TILE_W;
+  const entY = OY + flH - 34;
+  const barrier = (left) =>
+    '<div class="tq-rope" style="left:' + left + 'px">'
+    + '<div class="tq-rope-cloth"><img class="tq-rope-segment" src="' + A.props.rope_segment + '" alt=""></div>'
+    + '<img class="tq-rope-post left" src="' + A.props.rope_post + '" alt="">'
+    + '<img class="tq-rope-post right" src="' + A.props.rope_post + '" alt=""></div>';
+  const u = (v) => "url('" + v + "')";
+  return '<div class="tq-wall-back" style="left:' + OX + 'px;top:' + wallTop + 'px;width:' + flW + 'px;height:' + wallH + 'px;background-image:' + u(A.floor.wall_back) + ';background-size:' + (TILE_W * 1.5) + 'px 100%"></div>'
+    + '<div class="tq-carpet" id="tq-carpet" data-carpet="' + carpetShown() + '" style="left:' + (OX - 4) + 'px;top:' + OY + 'px;width:' + (flW + 8) + 'px;height:' + (flH + 4) + 'px"></div>'
+    + '<div class="tq-wall-side left" style="left:' + (OX - 22) + 'px;top:' + OY + 'px;height:' + (flH + 4) + 'px;background-image:' + u(A.floor.wall_side_left) + ';background-size:100% ' + TILE_H + 'px"></div>'
+    + '<div class="tq-wall-side right" style="left:' + (OX + flW) + 'px;top:' + OY + 'px;height:' + (flH + 4) + 'px;background-image:' + u(A.floor.wall_side_right) + ';background-size:100% ' + TILE_H + 'px"></div>'
+    + chans
+    + '<div class="tq-entrance-stanchions" role="img" aria-label="Entrance" style="left:' + (entX - 190) + 'px;top:' + entY + 'px;width:380px;height:66px">' + barrier(0) + barrier(250) + '</div>';
+}
+
+function buildFloor() {
+  const fl = S.st.floor;
+  setGeometry(fl.cols, fl.rows);
+  S.builtDims = fl.cols + "x" + fl.rows;
+  S.carpetOn = carpetShown();
+  const f = $("#floor");
+  f.classList.add("tq-floor");
+  f.style.width = STAGE_W + "px";
+  f.style.height = STAGE_H + "px";
+  f.dataset.carpet = S.carpetOn;
+  f.innerHTML = `<div id="walls">${buildFloorWalls(fl.cols, fl.rows)}</div><div id="tiles"></div><div id="bank-spots"></div><div id="sprites"></div><div id="guests"></div><div id="bubbles"></div>`;
+  paintCarpet($("#tq-carpet"));
+  const T = $("#tiles");
+  for (let y = 0; y < fl.rows; y++) {
+    for (let x = 0; x < fl.cols; x++) {
+      const p = scr(x, y), t = document.createElement("div");
+      t.className = "tile";
+      t.dataset.x = x; t.dataset.y = y; t.dataset.coord = coordAt(x, y);
+      t.style.left = p.x + "px"; t.style.top = p.y + "px";
+      t.style.width = TILE_W + "px"; t.style.height = TILE_H + "px";
+      t.innerHTML = `<span class="coord">${coordAt(x, y)}</span>`;
+      t.onclick = () => clickTile(x, y);
+      T.appendChild(t);
     }
   }
-  const da = lerp(T, R, 0.85), db = lerp(T, R, 0.96);
-  poly([
-    { x: da.x, y: da.y - 2 }, { x: db.x, y: db.y - 2 },
-    { x: db.x, y: db.y - 130 }, { x: da.x, y: da.y - 130 },
-  ], "#1c100c", "#d6a454", 3.5);
-  band(L, T, WH - 9, WH - 4, "rgba(79,214,204,0.88)");
-  band(T, R, WH - 9, WH - 4, "rgba(56,170,166,0.85)");
-  band(L, T, WH, WH + 12, "#3a8c96");
-  band(T, R, WH, WH + 12, "#286874");
-  line({ x: L.x, y: L.y - WH - 12 }, { x: T.x, y: T.y - WH - 12 }, "#6cdbd3", 1.5);
-  line({ x: T.x, y: T.y - WH - 12 }, { x: R.x, y: R.y - WH - 12 }, "#4cb4b0", 1.5);
-  line({ x: T.x, y: T.y - 22 }, { x: T.x, y: T.y - WH }, "rgba(127,240,228,0.35)", 2);
-  return svg;
 }
-function buildFloor() {
-  const f = $("#floor"); f.innerHTML = "";
-  const { cols, rows } = S.st.floor;
-  setGeometry(cols, rows); S.builtDims = cols + "x" + rows; S.spr = new Map(); S.carpetOn = S.st.floor.carpet || "classic-burgundy"; S.busyKey = "";
-  f.dataset.cols = cols; f.dataset.rows = rows; f.dataset.carpet = S.carpetOn;
-  const rs = document.documentElement.style;
-  rs.setProperty("--tw", TILE_W + "px"); rs.setProperty("--th", TILE_H + "px");
-  f.style.width = STAGE_W + "px"; f.style.height = STAGE_H + "px";
-  // Pass 9: static layers (carpet tiles, then cabinets) are built once and patched in place; guests and bubbles move on their own layers
-  f.appendChild(buildFloorWalls(cols, rows));
-  const tl = document.createElement("div"); tl.id = "tiles"; f.appendChild(tl);
-  const csrc = carpetSrc(S.carpetOn);
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const p = scr(x, y);
-    const t = document.createElement("div");
-    t.className = "tile"; t.dataset.x = x; t.dataset.y = y;
-    t.style.left = p.x - HW + "px"; t.style.top = p.y + "px"; t.style.zIndex = 1;
-    t.innerHTML = `<img class="carpet" src="${csrc}" alt=""><img class="ov grid" src="${P("floor_tile-grid-overlay.png")}" alt=""><img class="ov ok" src="${P("floor_tile-place-ok.png")}" alt=""><img class="ov bad" src="${P("floor_tile-place-blocked.png")}" alt="">`;
-    t.addEventListener("mouseenter", () => { hoverTile(x, y, t); czHover(x, y, t, true); });
-    t.addEventListener("mouseleave", () => { t.classList.remove("hover-ok", "hover-bad"); $("#ghost")?.remove(); czHover(x, y, t, false); });
-    t.addEventListener("click", () => clickTile(x, y));
-    tl.appendChild(t);
-  }
-  // chess coordinates along the two front edges: letters under the columns (front-left edge), numbers beside the rows (front-right edge)
-  const co = document.createElement("div"); co.id = "coords"; co.setAttribute("aria-hidden", "true");
-  let ch = "";
-  for (let x = 0; x < cols; x++) { const p = scr(x + 0.5, rows + 0.36); ch += '<span class="coord col" data-coord="' + COORD_COLS[x] + '" style="left:' + p.x + 'px;top:' + p.y + 'px">' + COORD_COLS[x] + "</span>"; }
-  for (let y = 0; y < rows; y++) { const p = scr(cols + 0.36, y + 0.5); ch += '<span class="coord row" data-coord="' + (y + 1) + '" style="left:' + p.x + 'px;top:' + p.y + 'px">' + (y + 1) + "</span>"; }
-  co.innerHTML = ch; f.appendChild(co);
-  const layer = document.createElement("div"); layer.id = "sprites"; f.appendChild(layer);
-  const glayer = document.createElement("div"); glayer.id = "guests"; f.appendChild(glayer);
-  const blayer = document.createElement("div"); blayer.id = "bubbles"; f.appendChild(blayer);
-}
+
 function sprite(src, u, v, w, h, cls = "sprite", extra = "") {
   const p = scr(u, v);
-  return `<div class="${cls}" style="left:${p.x - w / 2}px;top:${p.y - h + DECOR_FOOT}px;z-index:${Math.round((u + v) * 100)}" ${extra}><img class="art" src="${src}" alt="" style="width:${w}px;height:${h}px"></div>`;
+  return `<div class="${cls}" ${extra} style="left:${p.x - w / 2}px;top:${p.y - h}px;z-index:${Math.round((v + 0.5) * 100)}"><img class="art" src="${src}" alt="" style="width:${w}px;height:${h}px;object-fit:contain"></div>`;
 }
-/* Pass 9 (no flicker): the sprite layer is patched in place. Every item has a stable key (cab:<uid>, chip:<uid>, decor:<x>,<y>, rope:<n>);
-   an unchanged item is left alone, a changed one is morphed attribute by attribute (an <img> only gets a new src when its art really changes),
-   so tile and cabinet nodes and their images are never re-created while guests walk. */
 function morph(E, N) {
+  if (E.tagName !== N.tagName) { E.replaceWith(N); return; }
   for (const a of [...E.attributes]) if (!N.hasAttribute(a.name)) E.removeAttribute(a.name);
   for (const a of N.attributes) if (E.getAttribute(a.name) !== a.value) E.setAttribute(a.name, a.value);
-  const ec = E.childNodes, nc = N.childNodes;
-  if (ec.length !== nc.length || [...ec].some((c, i) => c.nodeName !== nc[i].nodeName)) { E.replaceChildren(...[...nc].map((n) => n.cloneNode(true))); return; }
-  for (let i = 0; i < ec.length; i++) {
-    if (ec[i].nodeType === 3) { if (ec[i].nodeValue !== nc[i].nodeValue) ec[i].nodeValue = nc[i].nodeValue; }
-    else if (ec[i].nodeType === 1) morph(ec[i], nc[i]);
+  if (!N.children.length && !E.children.length) { if (E.textContent !== N.textContent) E.textContent = N.textContent; return; }
+  const ec = [...E.children], nc = [...N.children];
+  for (let i = 0; i < Math.max(ec.length, nc.length); i++) {
+    if (!nc[i]) ec[i].remove();
+    else if (!ec[i]) E.appendChild(nc[i]);
+    else morph(ec[i], nc[i]);
   }
 }
 function patchLayer(L, items) {
-  const map = S.spr || (S.spr = new Map()), seen = new Set(), tpl = document.createElement("template");
-  for (const [key, html] of items) {
-    seen.add(key);
-    const cur = map.get(key);
-    if (cur && cur.html === html && cur.el.isConnected) continue;
-    tpl.innerHTML = html.trim(); const N = tpl.content.firstElementChild; N.dataset.key = key;
-    if (cur && cur.el.isConnected && cur.el.nodeName === N.nodeName) { morph(cur.el, N); cur.html = html; continue; }
-    if (cur) cur.el.remove();
-    L.appendChild(N); map.set(key, { el: N, html });
+  const map = new Map();
+  for (const el of [...L.children]) if (el.dataset.k) map.set(el.dataset.k, el); else el.remove();
+  const seen = new Set();
+  for (const [k, html] of items) {
+    seen.add(k);
+    const tpl = document.createElement("template"); tpl.innerHTML = html.trim();
+    const N = tpl.content.firstElementChild; N.dataset.k = k;
+    const E = map.get(k);
+    if (E) morph(E, N); else L.appendChild(N);
   }
-  for (const [key, v] of [...map]) if (!seen.has(key)) { v.el.remove(); map.delete(key); }
+  for (const [k, el] of map) if (!seen.has(k)) el.remove();
 }
+
+function bankOfMachine(m) {
+  if (!m || !m.bank_id) return null;
+  return (S.st.banks || []).find((b) => b.id === m.bank_id) || null;
+}
+
 const selUid = () => (S.tool === "customize" ? S.czSel : S.selected);
+
+async function clickBankSpot(spot) {
+  if (S.running) return;
+  if (spot.locked) {
+    if (S.tool !== "customize") enterCustomize(null, "env");
+    else { S.buildTab = "env"; renderAll(); }
+    toast(`${spot.name} unlocks at Floor Tier ${spot.unlock_tier}. Expand the floor to unlock it!`);
+    return;
+  }
+  if (S.movingBank) {
+    const b = (S.st.banks || []).find((x) => x.id === S.movingBank);
+    if (b && spot.shapes.includes(b.shape) && !spot.bank_id) {
+      const j = await act("/api/move-bank", { bank_id: b.id, spot_id: spot.id });
+      if (j) { S.movingBank = null; toast(`Moved bank to ${spot.name}`); }
+    } else {
+      toast(`That bank doesn't fit ${spot.name}.`, true);
+    }
+    return;
+  }
+  if (S.placing && !S.placing.uid && S.placing.game) {
+    const shape = spot.shapes.includes(S.bankShape) ? S.bankShape : spot.default_shape;
+    const j = await act("/api/buy-bank", { game: S.placing.game, spot_id: spot.id, shape });
+    if (j) {
+      const sh = S.st.floor.bank_shapes[shape];
+      toast(`Placed ${sh.name} of ${S.placing.game} on ${spot.name}`);
+      S.czSel = j.result.uids[0];
+      S.buildTab = "machine";
+      S.placing = null;
+      renderAll();
+    }
+    return;
+  }
+  if (S.placing && S.placing.bank_id) {
+    const j = await act("/api/move-bank", { bank_id: S.placing.bank_id, spot_id: spot.id });
+    if (j) { S.placing = null; toast(`Placed stored bank on ${spot.name}`); }
+    return;
+  }
+  // Empty unlocked spot clicked while browsing -> open Store targeting this spot!
+  S.targetSpot = spot.id;
+  if (!spot.shapes.includes(S.bankShape)) S.bankShape = spot.default_shape;
+  if (S.tool !== "customize") enterCustomize(null, "store");
+  else { S.buildTab = "store"; renderAll(); }
+  toast(`Pick a game to place on ${spot.name} (${S.st.floor.bank_shapes[S.bankShape].name})`);
+}
+
 function renderFloor() {
   const fl = S.st.floor;
   if (!$("#floor .tile") || S.builtDims !== fl.cols + "x" + fl.rows) { buildFloor(); fitFloor(); }
   const L = $("#sprites"); if (!L) return;
   const wantCarpet = carpetShown();
-  if (S.carpetOn !== wantCarpet) { const src = carpetSrc(wantCarpet); $$("#tiles img.carpet").forEach((i) => (i.src = src)); S.carpetOn = wantCarpet; $("#floor").dataset.carpet = wantCarpet; }
+  if (S.carpetOn !== wantCarpet) {
+    S.carpetOn = wantCarpet;
+    $("#floor").dataset.carpet = wantCarpet;
+    const carp = $("#tq-carpet");
+    if (carp) paintCarpet(carp);
+  }
   $("#ghost")?.remove();
+
+  const sel = selUid();
+  const selM = sel ? S.st.machines.find((x) => x.uid === sel) : null;
+  const selBankId = selM?.bank_id || null;
+
+  // 1. Render fixed bank spots (locked padlock outlines, empty clickable spots, occupied bank frames)
+  const spotLayer = $("#bank-spots");
+  if (spotLayer && fl.bank_spots) {
+    const spotItems = [];
+    const wantShape = S.movingBank
+      ? ((S.st.banks || []).find((x) => x.id === S.movingBank)?.shape || S.bankShape)
+      : (S.placing?.bank_id ? ((S.st.banks || []).find((x) => x.id === S.placing.bank_id)?.shape || S.bankShape) : S.bankShape);
+    const placingNow = !!(S.placing || S.movingBank);
+
+    for (const sp of fl.bank_spots) {
+      const p = scr(sp.x, sp.y);
+      const sw = sp.w * TILE_W - 8, sh = sp.h * TILE_H - 8;
+      if (sp.locked) {
+        spotItems.push(["spot:" + sp.id,
+          `<div class="bank-spot locked" data-spot="${sp.id}" title="${esc(sp.name)} · Unlocks at Floor Tier ${sp.unlock_tier}" style="left:${p.x + 4}px;top:${p.y + 4}px;width:${sw}px;height:${sh}px">`
+          + "<span class=\"spot-lock-art\" style=\"border-image-slice:32;border-image-width:8px;border-image-repeat:stretch;border-image-source:url(" + window.CT_ASSETS.props.locked_spot_1 + ")\"></span><span class=\"spot-lock-ico\" role=\"img\" aria-label=\"Locked\" style=\"background-image:url(" + window.CT_ASSETS.props.padlock + ")\"></span>"
+          + '<span class="spot-lock-lbl">LOCKED · TIER ' + sp.unlock_tier + '</span></div>']);
+      } else if (!sp.bank_id) {
+        const compat = !placingNow || sp.shapes.includes(wantShape);
+        const cls = "bank-spot empty" + (placingNow ? (compat ? " ready" : " incompat") : "") + (S.targetSpot === sp.id ? " ready" : "");
+        const shName = fl.bank_shapes?.[sp.default_shape]?.name || sp.default_shape;
+        spotItems.push(["spot:" + sp.id,
+          `<div class="${cls}" data-spot="${sp.id}" title="${esc(sp.name)} · Fits: ${sp.shapes.join(", ")}" style="left:${p.x + 4}px;top:${p.y + 4}px;width:${sw}px;height:${sh}px">`
+          + `<span class="spot-tag">+ ${esc(sp.name)} (${esc(shName)})</span></div>`
+        ]);
+      } else {
+        const bank = (S.st.banks || []).find((b) => b.id === sp.bank_id);
+        const isSel = bank && bank.id === selBankId;
+        const aisleHtml = bank && bank.shape === "double10" ? `<div class="aisle-strip" style="top:${TILE_H + 3}px"></div>` : "";
+        spotItems.push(["spot:" + sp.id,
+          `<div class="bank-spot occupied${isSel ? " sel" : ""}" data-spot="${sp.id}" style="left:${p.x + 4}px;top:${p.y + 4}px;width:${sw}px;height:${sh}px">${aisleHtml}</div>`
+        ]);
+      }
+    }
+    patchLayer(spotLayer, spotItems);
+    $$(".bank-spot", spotLayer).forEach((el) => {
+      const sp = fl.bank_spots.find((x) => x.id === el.dataset.spot);
+      if (sp && (sp.locked || !sp.bank_id)) el.onclick = (ev) => { ev.stopPropagation(); clickBankSpot(sp); };
+    });
+  }
+
+  // 2. Render decor (cashier cage top-right, palms at corners)
   const items = [];
+  const K = tqScale();
+  const palmW = 62 * Math.max(K, .8), palmH = palmW * 248 / 188;
   for (const b of fl.blocked) {
     if (b.kind === "cashier") {
-      const p = scr(b.x + 0.5, b.y + 0.5), A = CASHIER_ART, k = CASH_K;
-      items.push(["decor:" + b.x + "," + b.y, `<div class="sprite decor cashier" data-kind="cashier" data-coord="${coordAt(b.x, b.y)}" style="left:${p.x - A.cx * k}px;top:${p.y - A.cy * k}px;z-index:${Math.round((b.x + b.y + 1) * 100)}"><img class="art" src="${P(A.file)}" alt="Cashier cage" style="width:${A.w * k}px;height:${A.h * k}px"></div>`]);
-    } else items.push(["decor:" + b.x + "," + b.y, sprite(P("floor_decor-palm-128x256.png"), b.x + 0.5, b.y + 0.5, DECOR_W, DECOR_H, "sprite decor", `data-kind="${b.kind}"`)]);
+      const cw = 106 * Math.max(K, 0.86), ch = cw * 426 / 388;
+      const p = scr(b.x + 0.5, b.y + 1.05);
+      const left = Math.min(p.x - cw / 2, OX + fl.cols * TILE_W - cw - 2);
+      items.push(["decor:" + b.x + "," + b.y,
+        '<div class="sprite decor cashier" data-kind="cashier" data-coord="' + coordAt(b.x, b.y) + '" style="left:' + left + 'px;top:' + (p.y - ch) + 'px;z-index:' + Math.round((b.y + 1) * 100) + '">'
+        + '<img class="art" src="' + window.CT_ASSETS.props.cashier + '" alt="Cashier cage" style="width:' + cw + 'px;height:' + ch + 'px;object-fit:contain"></div>']);
+    } else {
+      items.push(["decor:" + b.x + "," + b.y,
+        sprite(window.CT_ASSETS.props.palm, b.x + 0.5, b.y + 0.92, palmW, palmH, "sprite decor", 'data-kind="' + b.kind + '"')]);
+    }
   }
-  const ex = fl.entrance.x, ey = fl.entrance.y;
-  items.push(["rope:0", sprite(P("floor_decor-rope-128x128.png"), ex - 0.8, ey + 0.35, 84, 84, "sprite decor")]);
-  items.push(["rope:1", sprite(P("floor_decor-rope-128x128.png"), ex + 1.4, ey + 0.35, 84, 84, "sprite decor")]);
-  const sel = selUid(), cz = S.tool === "customize";
-  for (const m of S.st.machines.filter((m) => !m.stored)) {
-    const g = S.cat[m.game], p = scr(m.x + 0.5, m.y + 0.5), un = m.reach && !m.reach.reachable;
-    items.push(["cab:" + m.uid, `<div class="cab${sel === m.uid ? " selected" : ""}${un ? " unreach" : ""}" data-uid="${m.uid}" data-game="${esc(m.game)}" data-coord="${coordOf(m)}" data-facing="${facingOf(m)}" data-bets="${m.min_bet}-${m.max_bet}" style="left:${p.x - CAB_W / 2}px;top:${p.y - CAB_FOOT}px;z-index:${Math.round((m.x + m.y + 1) * 100)}">
-      <img class="art" src="${cabImg(g, facingOf(m), m)}" alt="${esc(unitName(m.game, m))}"><span class="rtp-tag">RTP ${pct(m.rtp)} · ${betRange(m)}</span>${un ? `<span class="reach-tag" title="${esc(m.reach.why || "No open aisle")}">⚠ NO AISLE</span>` : ""}</div>`]);
-    // what the machine is, as icon chips on a small nameplate at its base. Own layer above the sprites, so a cabinet in the next row
-    // never hides it; a click on it acts like a click on the tile.
-    items.push(["chip:" + m.uid, `<div class="mchip-row" data-uid="${m.uid}" data-x="${m.x}" data-y="${m.y}" title="${esc(unitName(m.game, m))} — ${esc(gameChipTitle(g))} · bets ${betRange(m)}" style="left:${p.x}px;top:${p.y + 5}px">${gameChips(g, "floor")}</div>`]);
+  items.push(["decor:br-palm", sprite(window.CT_ASSETS.props.palm, fl.cols - 0.45, fl.rows - 0.08, palmW, palmH, "sprite decor", 'data-kind="palm"')]);
+
+  const CAB_TQ_W = 94 * K, CAB_TQ_H = CAB_TQ_W * 576 / 320;
+  const STOOL_W = 39 * Math.max(K, .86), STOOL_H = STOOL_W * 146 / 136;
+
+  // 3. Render bank marquees and shared progressive tickers, centred on the actual cabinets
+  for (const bank of (S.st.banks || [])) {
+    if (bank.stored || !bank.spot_id) continue;
+    const sp = fl.bank_spots?.find((x) => x.id === bank.spot_id);
+    if (!sp) continue;
+    const ms = S.st.machines.filter((m) => !m.stored && bank.uids.includes(m.uid));
+    if (!ms.length) continue;
+    const minX = Math.min(...ms.map((m) => m.x)), maxX = Math.max(...ms.map((m) => m.x));
+    const cx = OX + (minX + maxX + 1) / 2 * TILE_W;
+    const baseY = OY + (sp.y + 0.8) * TILE_H;
+    if (bank.shape === "carousel3") {
+      const mw = Math.min((maxX - minX + 1) * TILE_W + 16, 350 * K), mh = mw * 558 / 756;
+      items.push(["sign:" + bank.id,
+        '<div class="tq-bank-sign tq-carousel-sign" data-bank="' + bank.id + '" style="left:' + (cx - mw / 2) + 'px;top:' + (baseY - mh + 8) + 'px;width:' + mw + 'px;height:' + mh + 'px;z-index:' + Math.round((sp.y + 0.6) * 100) + '">'
+        + '<img src="' + window.CT_ASSETS.signs.carousel_marquee + '" alt="Jackpot Carousel Marquee"></div>']);
+    } else if (bank.shape === "prog4") {
+      const tw = (maxX - minX + 1) * TILE_W - 8, th = tw * 273 / 1004 * (K < 1 ? 0.82 : 1);
+      const top = baseY - CAB_TQ_H * (500 - 88) / 576 - th + 12;
+      const anyPlaying = bank.uids.some((u) => S.busy?.has(u));
+      const pool = Math.round(bank.jackpot_pool || 1000);
+      items.push(["sign:" + bank.id,
+        '<div class="tq-bank-sign tq-prog-sign' + (anyPlaying ? ' tq-lit' : '') + '" data-bank="' + bank.id + '" style="left:' + (cx - tw / 2) + 'px;top:' + top + 'px;width:' + tw + 'px;height:' + th + 'px;z-index:' + Math.round((sp.y + 1) * 100 + 5) + '">'
+        + '<img src="' + window.CT_ASSETS.signs.progressive_empty + '" alt="Progressive Jackpot Ticker"><span class="tq-ticker-val" id="ticker-' + bank.id + '">JACKPOT $' + pool.toLocaleString("en-US") + '</span></div>']);
+    }
   }
+
+  // 4. Every cabinet faces the viewer, with a velvet stool directly in front
+  for (const m of S.st.machines) {
+    if (m.stored) continue;
+    const g = S.cat[m.game], p = scr(m.x + 0.5, m.y + 0.8);
+    const isSel = sel === m.uid || (selBankId && m.bank_id === selBankId);
+    const isPlaying = S.busy?.has(m.uid);
+    const src = cabImg(g, "sw", m, isPlaying || isSel);
+    const reach = m.reach && !m.reach.reachable;
+    const zCab = Math.round((m.y + 1) * 100) + 10;
+    const zStool = zCab + 8;
+
+    items.push(["cab:" + m.uid,
+      '<div class="cab tq-cab' + (isSel ? " sel" : "") + (isPlaying ? " playing" : "") + (reach ? " blocked" : "") + '" data-uid="' + m.uid + '" data-bank="' + (m.bank_id || "") + '" data-game="' + esc(m.game) + '" data-trope="' + esc(m.trope || "") + '" data-dir="front" data-coord="' + coordAt(m.x, m.y) + '" style="left:' + (p.x - CAB_TQ_W / 2) + 'px;top:' + (p.y - CAB_TQ_H * 500 / 576) + 'px;width:' + CAB_TQ_W + 'px;height:' + CAB_TQ_H + 'px;z-index:' + zCab + '">'
+      + '<img class="art" src="' + src + '" alt="' + esc(m.game) + '">'
+      + (reach ? '<span class="reach-warn" title="' + esc(m.reach.why) + '">!</span>' : '')
+      + '</div>']);
+    items.push(["stool:" + m.uid,
+      '<img class="tq-stool" data-stool="' + m.uid + '" src="' + window.CT_ASSETS.stools.default + '" alt="" style="left:' + (p.x - STOOL_W / 2) + 'px;top:' + (p.y - 8 * K) + 'px;width:' + STOOL_W + 'px;height:' + STOOL_H + 'px;z-index:' + zStool + '">']);
+  }
+
   patchLayer(L, items);
-  // hover names: each carpet tile under a cabinet says which unit it is, what it plays and its bet range; each chip names its own tag
-  $$(".tile").forEach((t) => { const x = +t.dataset.x, y = +t.dataset.y, m = machineAt(x, y), g = m && S.cat[m.game];
-    const ti = m ? `${unitName(m.game, m)} (${m.uid}) — ${gameChipTitle(g)} · ${g.vol} vol · bets ${betRange(m)}${m.reach && !m.reach.reachable ? " · ⚠ " + m.reach.why : ""}` : (blockedAt(x, y)?.kind === "cashier" ? `Cashier cage · ${coordAt(x, y)}` : coordAt(x, y) + (cz ? " · click for carpet & floor size" : ""));
+  $$(".cab.tq-cab", L).forEach((el) => {
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      if (S.running) return;
+      const uid = el.dataset.uid;
+      if (S.tool === "customize") { S.czSel = uid; S.buildTab = "machine"; S.placing = null; S.movingBank = null; renderAll(); }
+      else enterCustomize(uid, "machine");
+    };
+  });
+
+  const cz = S.tool === "customize";
+  $$("#tiles .tile").forEach((t) => {
+    const x = +t.dataset.x, y = +t.dataset.y, c = t.dataset.coord, m = machineAt(x, y);
+    t.classList.toggle("sel", !!sel && !!m && (m.uid === sel || (selBankId && m.bank_id === selBankId)));
+    const ti = m ? `${c} · ${m.game} (RTP ${pct(m.rtp)})` : c;
     if (t.title !== ti) t.title = ti;
-    t.classList.toggle("sel", !!sel && machineAt(x, y)?.uid === sel); });
-  $("#floor").classList.toggle("building", !!(S.placing || S.moving));
+  });
+  $("#floor").classList.toggle("building", !!(S.placing || S.moving || S.movingBank));
   $("#floor").classList.toggle("customize", cz);
 }
 function placeable(x, y) {
@@ -407,8 +571,13 @@ function hoverTile(x, y, t) {
 function previewFacing() { return S.pFacing; }
 function redrawGhost() { if (!S.hover) return; const t = $(`.tile[data-x="${S.hover.x}"][data-y="${S.hover.y}"]`); if (t && t.matches(":hover")) { t.classList.remove("hover-ok", "hover-bad"); hoverTile(S.hover.x, S.hover.y, t); } }
 function nextFacing(f) { return FACINGS[(FACINGS.indexOf(f) + 1) % FACINGS.length]; }
-function startMove(m) { S.moving = m.uid; S.placing = null; S.pFacing = facingOf(m); toast("Click a free tile to move it. R turns it. Esc cancels."); renderAll(); }
+function startMove(m) {
+  const bank = bankOfMachine(m);
+  if (bank) { S.movingBank = bank.id; S.moving = null; S.placing = null; toast("Click an open compatible spot to move this bank. Esc cancels."); renderAll(); return; }
+  S.moving = m.uid; S.placing = null; S.pFacing = facingOf(m); toast("Click a free tile to move it. R turns it. Esc cancels."); renderAll(); }
 async function rotateSelected(uid) {
+  const bank = bankOfMachine(S.st.machines.find((x) => x.uid === uid));
+  if (bank) { toast("Banks always face the viewer."); return null; }
   const j = await act("/api/rotate", { uid });
   if (j) { toast(`${S.cat[j.result.game].game} now faces ${FACE_NAME[j.result.facing]}`); }
   return j;
@@ -455,10 +624,15 @@ function fitFloor() {
   const W = w.clientWidth, H = w.clientHeight;
   if (!W || !H) return;
   const inEdit = S.tool === "customize" && !S.running;
-  const leftPad = inEdit ? 24 : 56;
+  const statsEl = !inEdit && S.statsOpen && S.st ? $("#floor-stats") : null;
+  let statsRight = 0;
+  if (statsEl && !statsEl.hidden) {
+    statsRight = Math.max(0, statsEl.getBoundingClientRect().right - w.getBoundingClientRect().left);
+  }
+  const leftPad = inEdit ? 24 : (statsRight ? Math.round(statsRight + 4) : 56);
   const rightPad = inEdit ? 388 : 56;
-  const topPad = inEdit ? 115 : 108;
-  const botPad = inEdit ? 18 : 74;
+  const topPad = 94;
+  const botPad = inEdit ? 12 : 78;
   const availW = Math.max(200, W - leftPad - rightPad);
   const availH = Math.max(200, H - topPad - botPad);
   const baseScale = Math.min(availW / STAGE_W, availH / STAGE_H, 1.38);
@@ -629,12 +803,12 @@ const SLOTS = [[0.5, 1.1], [0.14, 1.28], [0.86, 1.28], [0.32, 1.56], [0.68, 1.56
 /* SLOTS are written for a cabinet facing se (front = +y): [sideways, out from the cabinet centre's tile]. Turn them with the cabinet,
    so guests always stand on the screen side: out along the facing's front direction, sideways across it. */
 function standPoint(m, slot = 0) {
-  const [a, b] = SLOTS[slot % SLOTS.length], [fx, fy] = FRONT[facingOf(m)];
-  const side = a - 0.5, out = b - 0.5, sx = fy, sy = -fx;
-  return { u: m.x + 0.5 + out * fx + side * sx, v: m.y + 0.5 + out * fy + side * sy };
+  if (!slot) return { u: m.x + 0.5, v: m.y + 1.3 };
+  const [a, b] = SLOTS[slot % SLOTS.length];
+  return { u: m.x + a, v: m.y + b };
 }
-const MAX_FULL = 6;            // full want bubbles shown at once; everyone else is a small pill until hovered
-const LANES = [0, 38, 76, 114];
+const MAX_FULL = 10;            // full want bubbles shown at once; everyone else is a small pill until hovered
+const LANES = [0, 16, 32];
 const ABBR = { Grandma: "GM", Tourist: "TO", "High Roller": "HR", Whale: "WH", Influencer: "IN" };
 
 /* Give every guest at a cabinet their own spot while others are there: greedy by arrival, lowest free slot. */
@@ -720,6 +894,7 @@ function itinerary(g, mById, slots) {
 function walkGrid() {
   const f = S.st.floor, solid = new Set(f.blocked.map((b) => b.x + "," + b.y)), ok = new Set();
   for (const m of S.st.machines) if (!m.stored) solid.add(m.x + "," + m.y);
+  for (const sp of (f.bank_spots || [])) if (sp.locked) for (let dy = 0; dy < sp.h; dy++) for (let dx = 0; dx < sp.w; dx++) solid.add((sp.x + dx) + "," + (sp.y + dy));
   for (let y = 0; y < f.rows; y++) for (let x = 0; x < f.cols; x++) if (!solid.has(x + "," + y)) ok.add(x + "," + y);
   ok.add(f.entrance.x + "," + f.entrance.y);
   const q = f.cashier_queue, door = [f.entrance.x, f.entrance.y];
@@ -1054,7 +1229,10 @@ const bubblePriority = (x) => {
 function layoutBubbles(cands) {
   const order = [...cands].sort((a, b) => bubblePriority(b.x) - bubblePriority(a.x) || b.s.y - a.s.y);
   const full = new Set(order.slice(0, MAX_FULL).map((c) => c.x));
-  const placed = [];
+  const placed = $$("#sprites .tq-prog-sign").map((e) => {
+    const l = parseFloat(e.style.left), t = parseFloat(e.style.top);
+    return { l, t, r: l + parseFloat(e.style.width), b: t + parseFloat(e.style.height) };
+  });
   const R = (c, w, h, lift) => ({ l: c.s.x - w / 2, r: c.s.x + w / 2, t: c.s.y - c.x.hd - lift - h, b: c.s.y - c.x.hd - lift });
   const hit = (a, b) => !(a.r + 3 <= b.l || b.r + 3 <= a.l || a.b + 2 <= b.t || b.b + 2 <= a.t);
   const freeLane = (c, w, h) => LANES.findIndex((l) => !placed.some((r) => hit(R(c, w, h, l), r)));
@@ -1085,13 +1263,10 @@ function drawRun(guests, t, GL, BL, mById) {
     const sit = p.seg.sit && !p.moving ? p.seg.sit : null;
     if (sit) { playing++; busy.add(sit.uid); }
     if (!x.el) {
-      const gb = guestBox(x.g.arch); x.gb = gb; x.hd = gb.h + 6;       // bubbles ride just above the head
-      x.el = document.createElement("div"); x.el.className = "guest"; x.el.dataset.arch = x.g.arch; x.el.dataset.gid = x.g.id;
-      x.el.style.width = gb.w + "px"; x.el.style.height = gb.h + "px"; x.el.dataset.dx = gb.dx; x.el.dataset.h = gb.h; x.el.dataset.file = gb.l.file;
-      // a frame-sized window (128x256) onto the half-size sheet (512x1024); the window sits so the foot pivot lands on the feet
-      x.el.innerHTML = `<div class="gframe" style="left:${-gb.l.x0 / 2}px;top:${-gb.l.top / 2}px;width:${WALK.frame[0] / 2}px;height:${WALK.frame[1] / 2}px">`
-        + `<img src="${guestSrc(gb.l)}" alt="" style="width:${WALK.sheet[0] / 2}px;height:${WALK.sheet[1] / 2}px"></div>`;
-      x.sheetImg = x.el.querySelector("img"); x.heading = null; x.col = null;
+      x.el = document.createElement("div"); x.el.className = "guest tq-patron"; x.el.dataset.arch = x.g.arch; x.el.dataset.gid = x.g.id;
+      x.el.innerHTML = '<div class="gframe tq-gframe"><img class="tq-patron-img" src="' + window.CT_ASSETS.patronSrc(x.g.arch, !!sit, "down", 1) + '" alt=""></div>';
+      x.sheetImg = x.el.querySelector("img"); x.heading = null; x.col = null; x.pose = null;
+      setGuestFrame(x, "sw", 1, !!sit);
       x.el.addEventListener("click", (e) => { const pt = pointerTile(e); if (pt) clickTile(pt.x, pt.y); });
       x.el.addEventListener("mouseenter", () => (x.hover = true));
       x.el.addEventListener("mouseleave", () => (x.hover = false));
@@ -1101,24 +1276,27 @@ function drawRun(guests, t, GL, BL, mById) {
       x.bub.innerHTML = `<div class="full-c think"><div class="chips"></div><span class="cue"></span><i class="tail t1"></i><i class="tail t2"></i></div><div class="min-c think"></div>`;
       BL.appendChild(x.bub); x.mode = null;
     }
-    const s = scr(p.u, p.v);
-    const gl = Math.round(s.x - x.gb.dx) + "px", gt = Math.round(s.y + 1 - x.gb.h) + "px";      // Pass 9: whole pixels only
+    x.el.classList.toggle("walking", p.moving);
+    const cash = !p.moving && p.seg.cash ? p.seg.cash : null;
+    const seatM = sit ? mById[sit.uid] : null;
+    if (p.moving) {
+      const k = Math.floor((t * WALK.fps) / SPEED_TPS) % WALK.cycle.length;
+      setGuestFrame(x, headingOf(p.seg.u - p.from.u, p.seg.v - p.from.v), WALK.cycle[k], false);
+    } else setGuestFrame(x, "sw", 1, !!seatM);
+    let s = scr(p.u, p.v);
+    if (seatM) {
+      // Keep every seated patron centred on the cabinet's own stool.
+      const stool = 39 * Math.max(tqScale(), .86) * 146 / 136;
+      const cab = scr(seatM.x + 0.5, seatM.y + 0.8);
+      s = { x: cab.x, y: cab.y - 8 * tqScale() + stool + 1 };
+    }
+    const gl = Math.round(s.x - x.gb.dx) + "px", gt = Math.round(s.y - x.gb.foot) + "px";
     if (x.el.style.left !== gl) x.el.style.left = gl;
     if (x.el.style.top !== gt) x.el.style.top = gt;
     x.el.dataset.u = p.u.toFixed(3); x.el.dataset.v = p.v.toFixed(3);
-    const at = !p.moving && p.seg.at ? mById[p.seg.at] : null;
-    // A guest at a cabinet that faces away from the camera (nw, ne) stands behind it on screen: draw them over its body so they stay visible.
-    const lift = at && (FRONT[facingOf(at)][0] < 0 || FRONT[facingOf(at)][1] < 0) ? Math.round((at.x + at.y + 1) * 100) + 6 : 0;
-    x.el.style.zIndex = Math.max(Math.round((p.u + p.v) * 100) + 5, lift);
-    x.el.classList.toggle("walking", p.moving);
-    const cash = !p.moving && p.seg.cash ? p.seg.cash : null;
+    x.el.dataset.seat = seatM ? seatM.uid : "";
+    x.el.style.zIndex = String(seatM ? Math.round((seatM.y + 1) * 100) + 25 : Math.max(20, Math.round((p.v + 0.5) * 100) + 5));
     x.el.dataset.at = cash ? "cashier" : !p.moving && p.seg.at ? p.seg.at : "";
-    // walking: face the way they move and step through the cycle (fps on the day clock, so 2x / 4x walk faster);
-    // standing at a cabinet: the f1 (passing) stance facing its screen; otherwise f1 on the last heading
-    if (p.moving) {
-      const k = Math.floor((t * WALK.fps) / SPEED_TPS) % WALK.cycle.length;
-      setGuestFrame(x, headingOf(p.seg.u - p.from.u, p.seg.v - p.from.v), WALK.cycle[k]);
-    } else setGuestFrame(x, cash ? "ne" : at ? OPPOSITE[facingOf(at)] : x.heading || "se", 1);   // at the cage: face its window (up-right)
     const leaving = p.seg.leaving || p.from.leaving;
     const wi = p.seg.w ?? p.from.w ?? 0;              // Pass 9: which round of interests the guest is on (they re-roll after each machine)
     const mode = (cash ? "cash:" + cash : leaving ? (x.g.outcome === "walkout" ? "out" : "bye") : sit ? "sit:" + sit.uid : p.seg.check && !p.moving ? "chk:" + p.seg.at : "walk") + (wi ? "|" + wi : "");
@@ -1131,16 +1309,27 @@ function drawRun(guests, t, GL, BL, mById) {
       const ce = $(".full-c .cue", x.bub); ce.className = "cue cue-" + cue[0]; ce.textContent = cue[1]; ce.title = cue[2];
       x.bub.dataset.mode = mode.split(/[:|]/)[0]; x.bub.dataset.cue = cue[0];
       $(".min-c", x.bub).innerHTML = iconChip("theme", x.g.wants.theme) + `<span class="cue cue-${cue[0]}">${esc(cue[1])}</span>`;
-      x.fw = $(".full-c", x.bub).offsetWidth; x.fh = $(".full-c", x.bub).offsetHeight;
-      x.mw = $(".min-c", x.bub).offsetWidth; x.mh = $(".min-c", x.bub).offsetHeight;
+      // Three-Quarter Look: large icon mood bubble driven by live simulation state
+      let mood = "happy";
+      if (sit && (sit.bigwin || (x.g.post && x.g.arch === "Influencer"))) mood = "jackpot";
+      else if (x.g.outcome === "walkout" || (p.seg.check && !sit) || (leaving && (x.g.leave === "no_more_fit" || x.g.leave === "tired" || x.g.leave === "broke"))) mood = "bored";
+      else if ((sit && (sit.spins >= 18 || x.g.arch === "High Roller" || x.g.arch === "Whale") && (x.g.id % 2 === 0)) || cash === "buy") mood = "drink";
+      else mood = "happy";
+      x.bub.classList.add("tq-mood-bub");
+      x.bub.dataset.mood = mood;
+      let mImg = $("img.mood-ico", x.bub);
+      if (!mImg) { mImg = document.createElement("img"); mImg.className = "mood-ico"; x.bub.appendChild(mImg); }
+      const mSrc = window.CT_ASSETS?.bubbles?.[mood] || window.CT_ASSETS?.bubbles?.happy;
+      if (mSrc && mImg.src !== mSrc) mImg.src = mSrc;
+      x.fw = 32; x.fh = 36; x.mw = 32; x.mh = 36;
     }
-    cands.push({ x, s, depth: Math.round((p.u + p.v) * 100) });
+    cands.push({ x, s, depth: Math.round((p.v + 0.5) * 100) + 40 });
   }
   for (const c of cands) c.hidden = false;
   layoutBubbles(cands);
   for (const c of cands) {
     const b = c.x.bub;
-    const bl = Math.round(c.s.x) + "px", bt = Math.round(c.s.y - c.x.hd) + "px";
+    const bl = Math.round(c.s.x) + "px", bt = Math.round(c.s.y - c.x.hd - 8) + "px";
     if (b.style.left !== bl) b.style.left = bl;
     if (b.style.top !== bt) b.style.top = bt;
     b.style.zIndex = c.depth + (c.full ? 5000 : 0);
@@ -1149,7 +1338,32 @@ function drawRun(guests, t, GL, BL, mById) {
     c.x.wasFull = c.full;
   }
   const bk = [...busy].sort().join(",");             // Pass 9: touch the cabinets only when who is playing changes
-  if (bk !== S.busyKey) { S.busyKey = bk; S.busy = busy; $$("#sprites .cab").forEach((c) => c.classList.toggle("playing", busy.has(c.dataset.uid))); }
+  if (bk !== S.busyKey) {
+    S.busyKey = bk; S.busy = busy;
+    $$("#sprites .cab").forEach((c) => {
+      const play = busy.has(c.dataset.uid);
+      c.classList.toggle("playing", play);
+      const m = S.st.machines.find((x) => x.uid === c.dataset.uid);
+      const img = $("img.art", c);
+      if (m && img && window.CT_ASSETS) img.src = window.CT_ASSETS.cabinetSrc(m.game, m, play || c.classList.contains("sel"));
+    });
+    for (const b of (S.st.banks || [])) {
+      if (b.shape === "prog4") {
+        const sign = $('.tq-prog-sign[data-bank="' + b.id + '"]');
+        if (sign) sign.classList.toggle("tq-lit", b.uids.some((u) => busy.has(u)));
+      }
+    }
+  }
+  // Tick progressive jackpot counters gently during a live day
+  for (const b of (S.st.banks || [])) {
+    if (b.shape === "prog4") {
+      const tv = $("#ticker-" + b.id);
+      if (tv) {
+        const liveVal = Math.round((b.jackpot_pool || 1000) + t * 1.35 + (b.uids.filter((u) => busy.has(u)).length * 4));
+        tv.textContent = "JACKPOT $" + liveVal.toLocaleString("en-US");
+      }
+    }
+  }
   const mins = Math.min(t, TICKS), h = 10 + Math.floor(mins / 60), mm = String(Math.floor(mins % 60)).padStart(2, "0");
   $("#hud-time").textContent = `${((h - 1) % 12) + 1}:${mm} ${h >= 12 ? "PM" : "AM"}`;
   $("#hud-in").textContent = inside; $("#hud-play").textContent = playing; $("#hud-walk").textContent = walked;
@@ -1197,6 +1411,15 @@ function confirmDialog({ title, body, ok = "CONFIRM", cancel = "CANCEL", id = "c
     $("#confirm-cancel").focus();
   });
 }
+const sellBank = async (id) => {
+  const b = (S.st.banks || []).find((x) => x.id === id); if (!b) return null;
+  const refund = S.cat[b.game].buy_cost * b.uids.length / 2;
+  const yes = await confirmDialog({ title: "SELL " + b.game.toUpperCase() + "?", body: "<p>Sell the whole bank (" + b.uids.length + " seats) for <b>" + money(refund) + "</b>, half of what you paid. This can't be undone.</p>", ok: "SELL FOR " + money(refund), id: "sell" });
+  if (!yes) return null;
+  const j = await act("/api/sell-bank", { bank_id: b.id });
+  if (j) toast("Sold bank for " + money(j.result.refund));
+  return j;
+};
 const sellMachine = async (uid) => {
   const m = S.st.machines.find((x) => x.uid === uid); if (!m) return null;
   const refund = S.cat[m.game].buy_cost / 2;
@@ -1257,10 +1480,43 @@ function floorContext(ev) {
   closeCtx();
   const t = ev.target.closest(".tile");
   if (!S.st) return;
-  const pt = t ? { x: +t.dataset.x, y: +t.dataset.y } : pointerTile(ev);   // a guest standing over the tile still resolves to the tile
+  const cabinet = ev.target.closest(".cab.tq-cab");
+  const cm = cabinet && S.st.machines.find((x) => x.uid === cabinet.dataset.uid);
+  const decoration = ev.target.closest(".decor[data-kind]");
+  const bankSpot = ev.target.closest(".bank-spot[data-spot]");
+  const bp = bankSpot && (S.st.floor.bank_spots || []).find((x) => x.id === bankSpot.dataset.spot);
+  const pt = cm ? { x: cm.x, y: cm.y } : decoration ? (() => {
+    const d = S.st.floor.blocked.find((b) => coordAt(b.x, b.y) === decoration.dataset.coord);
+    return d ? { x: d.x, y: d.y } : pointerTile(ev);
+  })() : bp ? { x: bp.x, y: bp.y } : t ? { x: +t.dataset.x, y: +t.dataset.y } : pointerTile(ev);   // a guest standing over the tile still resolves to the tile
   if (!pt) return;
   const x = pt.x, y = pt.y, m = machineAt(x, y), dec = blockedAt(x, y);
   if (S.running) { if (m) openCtx(ev, `${unitName(m.game, m)} · ${m.uid}`, [{ label: "KPI Review", hint: "live", run: () => openUnitReview(m.uid) }]); return; }
+  const bank = bankOfMachine(m);
+  if (bank) {
+    openCtx(ev, m.game + " · " + bank.uids.length + " seats", [
+      { label: "Inspect", run: () => enterCustomize(m.uid, "machine") },
+      { label: "KPI Review", run: () => openUnitReview(m.uid) },
+      { label: "Move", run: () => { enterCustomize(m.uid, "machine"); startMove(m); } },
+      { label: "Store", run: async () => { const j = await act("/api/store-bank", { bank_id: bank.id }); if (j) toast("Stored bank off the floor"); } },
+      { sep: true },
+      { label: "Sell", hint: money(S.cat[m.game].buy_cost * bank.uids.length / 2), run: () => sellBank(bank.id) },
+    ]);
+    return;
+  }
+  const spot = (S.st.floor.bank_spots || []).find((sp) => x >= sp.x && x < sp.x + sp.w && y >= sp.y && y < sp.y + sp.h);
+  if (!m && spot) {
+    if (spot.locked) openCtx(ev, spot.name, [{ label: "Locked until Floor Tier " + spot.unlock_tier, disabled: true, run() {} }]);
+    else if (!spot.bank_id) openCtx(ev, "Buy & Place here", S.st.catalog.filter((g) => g.unlocked).map((g) => {
+      const shape = spot.shapes.includes(S.bankShape) ? S.bankShape : spot.default_shape;
+      const cost = g.buy_cost * S.st.floor.bank_shapes[shape].seats;
+      return { label: g.game, hint: money(cost), disabled: S.st.bankroll < cost, run: async () => {
+        const j = await act("/api/buy-bank", { game: g.game, spot_id: spot.id, shape });
+        if (j) toast("Placed " + g.game + " on " + spot.name);
+      } };
+    }));
+    if (spot.locked || !spot.bank_id) return;
+  }
   if (m) {
     openCtx(ev, `${m.game} · ${m.uid}`, [
       { label: "Inspect", run: () => { S.placing = null; S.moving = null; enterCustomize(m.uid); } },
@@ -1536,10 +1792,9 @@ function renderCzBanner() {
   const mid = m
     ? '<div class="cz-b-sel"><span class="cz-b-name">' + esc(unitName(m.game, m)) + ' · ' + betRange(m) + '</span><span class="cz-qbar" id="cz-qbar">'
       + '<button type="button" class="btn sec small" id="czq-move">MOVE</button>'
-      + '<button type="button" class="btn sec small" id="czq-rotate">ROTATE (R)</button>'
       + '<button type="button" class="btn sec small" id="czq-bets">BETS</button>'
       + '<button type="button" class="btn sec small" id="czq-look">LOOK</button></span></div>'
-    : '<div class="cz-b-hint" id="cz-hint">Click a <b>machine</b>: move, rotate, bets, look.<br>Click the <b>carpet</b>: carpet &amp; floor size.</div>';
+    : '<div class="cz-b-hint" id="cz-hint">Click a <b>bank</b>: move, bets, trope.<br>Click the <b>carpet</b>: carpet &amp; floor size.</div>';
   b.innerHTML = '<button type="button" class="casino-btn" id="cz-casino-btn" title="Casino &amp; Rivals"><small class="casino-kicker">CASINO</small><span class="casino-name">' + esc(st.name) + '</span></button>'
     + '<span class="cz-badge">EDIT / BUILD</span>' + mid
     + '<div class="cz-right">'
@@ -1555,7 +1810,6 @@ function renderCzBanner() {
   $("#cz-done").onclick = exitCustomize;
   if (m) {
     $("#czq-move").onclick = () => startMove(m);
-    $("#czq-rotate").onclick = () => rotateSelected(m.uid);
     $("#czq-bets").onclick = () => { S.buildTab = "machine"; renderSide(); $("#cz-bets")?.scrollIntoView({ block: "nearest" }); };
     $("#czq-look").onclick = () => { S.buildTab = "machine"; renderSide(); $("#cz-look")?.scrollIntoView({ block: "nearest" }); };
   }
@@ -1642,11 +1896,20 @@ function renderCustomize(side) {
   const keepScroll = keepCzScroll(side);
   const floorMs = st.machines.filter((x) => !x.stored);
   const stored = st.machines.filter((x) => x.stored);
+  const banks = st.banks || [];
+  const floorBanks = banks.filter((b) => !b.stored && b.spot_id);
+  const storedBanks = banks.filter((b) => b.stored);
   const m = S.czSel && floorMs.find((x) => x.uid === S.czSel);
+  const selBank = m ? bankOfMachine(m) : null;
   if (S.czSel && !m) { S.czSel = null; if (S.buildTab === "machine") S.buildTab = "store"; }
   const tab = S.buildTab || "store";
+  const shapes = st.floor.bank_shapes || {};
+  const spots = st.floor.bank_spots || [];
+  const unlockedEmpty = spots.filter((s) => !s.locked && !s.bank_id);
+  const curShape = shapes[S.bankShape] || shapes.row4 || { id: "row4", name: "Straight Row of 4", seats: 4 };
+
   let html = '<div class="build-head">'
-    + '<div class="build-title-row"><h3>BUILD</h3><span>Store, stored cabinets, on the floor, carpet &amp; floor size</span></div>'
+    + '<div class="build-title-row"><h3>BUILD</h3><span>Banks on fixed spots, stored banks, carpet &amp; floor size</span></div>'
     + '<div class="build-tabs" role="tablist">'
     + '<button type="button" class="btab' + (tab === "store" ? " on" : "") + '" data-btab="store" role="tab">Store</button>'
     + '<button type="button" class="btab' + (tab === "cabinets" ? " on" : "") + '" data-btab="cabinets" role="tab">My cabinets' + (stored.length ? " · " + stored.length : "") + '</button>'
@@ -1654,159 +1917,237 @@ function renderCustomize(side) {
     + '<button type="button" class="btab' + (tab === "decor" ? " on" : "") + '" data-btab="decor" role="tab">Decor</button>'
     + '<button type="button" class="btab' + (tab === "env" ? " on" : "") + '" data-btab="env" role="tab">Carpet &amp; floor size</button>'
     + '</div></div>';
+
   if (tab === "store") {
-    html += '<div class="build-subrow"><span>Pick a cabinet, then click a carpet tile.</span><span>Sorted by price</span></div>';
+    html += '<div class="build-subrow"><span>Pick a bank shape &amp; game, then click an open spot.</span><span>' + unlockedEmpty.length + ' open spot' + (unlockedEmpty.length === 1 ? '' : 's') + '</span></div>';
   } else if (tab === "machine" && m) {
-    html += '<div class="build-subrow"><span>Selected cabinet · ' + coordOf(m) + '</span><button type="button" class="btn sec small" id="btn-back-store" style="height:21px;padding:0 7px;font-size:10px">← Store</button></div>';
+    const lbl = selBank ? ((shapes[selBank.shape]?.name || selBank.shape) + ' · ' + (spots.find((s) => s.id === selBank.spot_id)?.name || coordOf(m))) : ('Selected cabinet · ' + coordOf(m));
+    html += '<div class="build-subrow"><span>' + esc(lbl) + '</span><button type="button" class="btn sec small" id="btn-back-store" style="height:21px;padding:0 7px;font-size:10px">← Store</button></div>';
   }
+
   html += '<div class="build-body">';
   if (tab === "store") {
+    // Bank shape picker (all 6 approved front-facing shapes)
+    const shapeOrder = ["row4", "endcap2", "prog4", "carousel3", "row6", "double10"].filter((k) => shapes[k]);
+    html += '<div class="bank-shape-bar">' + shapeOrder.map((k) => {
+      const sh = shapes[k];
+      const hasSpot = unlockedEmpty.some((s) => s.shapes.includes(k));
+      return '<button type="button" class="bank-shape-btn' + (S.bankShape === k ? ' on' : '') + '" data-shape="' + k + '" title="' + esc(sh.desc) + (hasSpot ? '' : ' (unlock a bigger floor tier for a spot)') + '">'
+        + esc(sh.name.replace("Straight ", "")) + ' (' + sh.seats + ')</button>';
+    }).join("") + '</div>';
+
+    const compatSpots = unlockedEmpty.filter((s) => s.shapes.includes(curShape.id));
+    if (!compatSpots.length) {
+      html += '<p class="hint">No open spot fits <b>' + esc(curShape.name) + '</b> right now. Pick another shape or expand the floor in <b>Carpet &amp; floor size</b>.</p>';
+    }
+
     const sortedCat = [...st.catalog].sort((a, b) => a.buy_cost - b.buy_cost);
     html += sortedCat.map((g) => {
       const locked = st.day < g.unlock_day;
-      const poor = !locked && st.bankroll < g.buy_cost;
+      const bankCost = g.buy_cost * curShape.seats;
+      const bankUpkeep = g.daily_upkeep * curShape.seats;
+      const poor = !locked && st.bankroll < bankCost;
       const sel = S.placing && !S.placing.uid && S.placing.game === g.game;
       const themes = [g.theme1, g.theme2].filter(Boolean).join(" · ");
-      const meta = themes + " · " + g.reels + " reels · " + g.mechanics.join(", ") + " · " + g.vol;
+      const meta = themes + " · " + g.reels + " reels · " + g.vol + " · " + curShape.seats + " seats";
       const pr = locked
         ? '<span class="lk"><img src="' + P("ui_icon-locked.png") + '" alt="">Day ' + g.unlock_day + '</span>'
-        : '<b>' + money(g.buy_cost) + '</b><small>' + money(g.daily_upkeep) + '/day</small>';
+        : '<b>' + money(bankCost) + '</b><small>' + money(bankUpkeep) + '/day</small>';
       return '<button type="button" class="scard' + (sel ? " sel" : "") + (locked ? " locked" : "") + (poor ? " poor" : "") + '" data-game="' + esc(g.game) + '"' + (locked || poor ? " disabled" : "") + '>'
         + '<div class="th"><img src="' + thumbImg(g) + '" alt=""></div>'
         + '<div class="tx"><b>' + esc(g.game) + '</b><span>' + esc(meta) + '</span></div>'
         + '<div class="pr">' + pr + '</div></button>';
     }).join("");
   } else if (tab === "cabinets") {
-    html += '<p class="hint">Stored cabinets are off the floor and cost no upkeep. Place one back or sell it for half its price.</p>'
-      + (stored.length ? stored.map((sm) => {
+    html += '<p class="hint">Stored banks and cabinets are off the floor and cost no upkeep. Place one on an open spot or sell for half price.</p>';
+    if (storedBanks.length) {
+      html += storedBanks.map((b) => {
+        const g = S.cat[b.game], sh = shapes[b.shape] || { name: b.shape, seats: b.uids.length };
+        const sel = S.placing && S.placing.bank_id === b.id;
+        return '<div class="store-item' + (sel ? " sel" : "") + '" data-bank="' + b.id + '">'
+          + '<img src="' + thumbImg(g, { trope: b.trope }) + '" alt="">'
+          + '<b>' + esc(b.game) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">' + esc(sh.name) + ' · ' + b.uids.length + ' seats</span></b>'
+          + '<button type="button" class="btn pri small place-stored-bank">Place</button>'
+          + '<button type="button" class="btn sec small sell-stored-bank">Sell ' + money((g.buy_cost * b.uids.length) / 2) + '</button></div>';
+      }).join("");
+    }
+    const looseStored = stored.filter((sm) => !storedBanks.some((b) => b.uids.includes(sm.uid)));
+    if (looseStored.length) {
+      html += looseStored.map((sm) => {
         const g = S.cat[sm.game];
-        const sel = S.placing && S.placing.uid === sm.uid;
-        return '<div class="store-item' + (sel ? " sel" : "") + '" data-uid="' + sm.uid + '">'
-          + '<img src="' + cabImg(g, facingOf(sm), sm) + '" alt="">'
-          + '<b>' + esc(sm.game) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">RTP ' + pct(sm.rtp) + ' · ' + betRange(sm) + '</span></b>'
-          + '<button type="button" class="btn pri small place-stored">Place</button>'
+        return '<div class="store-item" data-uid="' + sm.uid + '">'
+          + '<img src="' + cabImg(g, "sw", sm) + '" alt="">'
+          + '<b>' + esc(sm.game) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">Legacy unit · RTP ' + pct(sm.rtp) + '</span></b>'
           + '<button type="button" class="btn sec small sell-stored">Sell ' + money(g.buy_cost / 2) + '</button></div>';
-      }).join("") : '<p class="muted" style="padding:12px 4px;font-size:12px">No stored cabinets right now.</p>');
+      }).join("");
+    }
+    if (!storedBanks.length && !looseStored.length) html += '<p class="muted">No stored banks yet.</p>';
   } else if (tab === "floor") {
-    html += onFloorHtml(st, floorMs);
+    if (floorBanks.length) {
+      html += floorBanks.map((b) => {
+        const g = S.cat[b.game], sh = shapes[b.shape] || { name: b.shape, seats: b.uids.length };
+        const sp = spots.find((s) => s.id === b.spot_id);
+        const firstM = st.machines.find((x) => x.uid === b.uids[0]);
+        return '<div class="store-item" data-uid="' + b.uids[0] + '">'
+          + '<img src="' + thumbImg(g, firstM) + '" alt="">'
+          + '<b>' + esc(b.game) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">' + esc(sh.name) + ' · ' + esc(sp ? sp.name : b.spot_id) + ' · ' + money(g.daily_upkeep * b.uids.length) + '/day</span></b>'
+          + '<button type="button" class="btn sec small inspect-bank">Inspect</button></div>';
+      }).join("");
+    } else {
+      html += onFloorHtml(st, floorMs);
+    }
   } else if (tab === "decor") {
-    html += '<div class="decor-placeholder"><b>Decor — Coming soon</b>Floor plants, velvet stanchions, signage and lounge props will live here in a future update.</div>';
+    html += '<div class="decor-soon"><b>Decor &amp; lounge props</b><p>Floor plants, velvet stanchions, chandeliers and cashier cage are placed automatically as your room grows.</p></div>';
   } else if (tab === "env") {
-    const f = st.floor, nt = f.next_tier;
-    html += '<div class="cz-sec" id="cz-carpets"><div class="cz-sec-h"><span>CASINO CARPET</span><b id="cz-carpet-now">' + esc(f.carpets.find((c) => c.id === f.carpet).name) + '</b></div>'
-      + '<div class="carpet-list">' + f.carpets.map((c) => {
-        const cur = c.id === f.carpet, prev = carpetPreviewing() && c.id === S.carpetPreview;
-        return '<button type="button" class="carpet-opt' + (cur ? " on" : "") + (prev ? " preview" : "") + '" data-carpet="' + c.id + '" title="' + esc(c.name) + (cur ? "" : " · click to preview on the floor") + '">'
-          + '<img src="' + carpetSrc(c.id) + '" alt=""><span><b>' + esc(c.name) + '</b><small>Tier ' + c.tier + ' · ' + (cur ? "ON THE FLOOR" : prev ? "PREVIEW · " : "") + (cur ? "" : c.owned ? "Owned · lay it free" : "Buy " + money(c.cost)) + '</small></span></button>';
-      }).join("") + '</div>' + carpetPreviewBar() + '</div>'
-      + '<div class="cz-sec" id="cz-floor"><div class="cz-sec-h"><span>FLOOR SIZE</span><b id="cz-floor-now">' + f.cols + ' × ' + f.rows + ' · ' + esc(f.tier_name) + '</b></div>'
-      + '<table class="cz-tiers">' + f.tiers.map((t) => '<tr class="' + (t.tier === f.tier ? "cur" : "") + '"><td>Tier ' + t.tier + ' · ' + esc(t.name) + '</td><td>' + t.cols + ' × ' + t.rows + ' · ' + t.tiles + ' tiles</td><td>' + (t.owned ? (t.tier === f.tier ? "NOW" : "Owned") : t.unlocked ? money(t.cost) : "Day " + t.unlock_day) + '</td></tr>').join("") + '</table>'
-      + (nt ? '<button type="button" class="btn pri" id="cz-expand" style="width:100%"' + (!nt.unlocked || st.bankroll < nt.cost ? " disabled" : "") + '>EXPAND TO ' + nt.cols + ' × ' + nt.rows + ' · ' + money(nt.cost) + '</button>'
-        + '<p class="hint">' + (!nt.unlocked ? esc(nt.name) + " unlocks on Day " + nt.unlock_day + "." : st.bankroll < nt.cost ? "Needs " + money(nt.cost) + " in the bank." : "Adds " + (nt.tiles - f.cols * f.rows) + " tiles along the front edges. Machines keep their coordinates.") + '</p>' : '<p class="hint">The floor is at its largest.</p>') + '</div>';
+    const nt = st.floor.next_tier;
+    html += '<h4 class="cz-sec">FLOOR SIZE &amp; LOCKED SPOTS</h4>'
+      + '<div class="cz-card"><div class="cz-row"><b>' + esc(st.floor.name) + '</b><span class="muted">' + st.floor.cols + ' × ' + st.floor.rows + ' (' + st.floor.tiles + ' tiles)</span></div>'
+      + '<p class="hint" style="margin:6px 0">Unlocked spots: <b>' + spots.filter((s) => !s.locked).length + '</b> · Locked padlock spots shown: <b>' + spots.filter((s) => s.locked).length + '</b></p>'
+      + (nt ? ('<p class="hint">Next: <b>' + esc(nt.name) + '</b> (' + nt.cols + ' × ' + nt.rows + ') · ' + money(nt.cost) + (st.day < nt.unlock_day ? ' · Unlocks Day ' + nt.unlock_day : '') + '</p>'
+        + '<button type="button" id="cz-expand" class="btn pri small"' + (st.day < nt.unlock_day || st.bankroll < nt.cost ? ' disabled' : '') + '>Expand floor · ' + money(nt.cost) + '</button>')
+        : '<p class="hint">Maximum Mega Floor unlocked — all 8 bank spots open!</p>')
+      + '</div>';
+    html += '<h4 class="cz-sec" style="margin-top:12px">CARPET</h4>' + carpetPreviewBar()
+      + st.floor.carpets.map((c) => {
+        const on = c.id === st.floor.carpet, prev = c.id === S.carpetPreview;
+        return '<button type="button" class="carpet-opt' + (on ? ' on' : '') + (prev ? ' prev' : '') + '" data-carpet="' + c.id + '">'
+          + '<b>' + esc(c.name) + '</b><span>' + (on ? 'On floor' : c.owned ? 'Owned' : money(c.cost)) + '</span></button>';
+      }).join("");
   } else if (tab === "machine" && m) {
-    const g = S.cat[m.game], steps = [...new Set([...st.bet_steps, m.min_bet, m.max_bet])].sort((a, b) => a - b), fits = whoFits(m);
-    const opt = (cur) => steps.map((v) => '<option value="' + v + '"' + (v === cur ? " selected" : "") + '>' + money2(v) + '</option>').join("");
-    html += '<div class="cz-mhead"><img src="' + thumbImg(g, m) + '" alt=""' + (isModular(g) ? ' class="mod"' : "") + '><div><b>' + esc(g.game) + '</b> <span class="coord-tag" id="cz-coord">· ' + coordOf(m) + '</span><small>' + m.uid + ' · faces ' + FACE_NAME[facingOf(m)] + ' · RTP ' + pct(m.rtp) + '</small></div></div>'
-      + (m.reach && !m.reach.reachable ? '<div class="reach-warn" id="cz-reach">⚠ <b>NO AISLE</b> · ' + esc(m.reach.why) + '. Guests can\'t play it.</div>' : m.reach ? '<div class="cz-flow" id="cz-flow">Aisle: ' + m.reach.steps + ' steps from door · flow ' + Math.round(m.reach.flow * 100) + '%</div>' : "")
-      + '<div class="cz-actions" id="cz-actions">'
-      + '<button type="button" class="btn sec small" id="cz-move">MOVE</button>'
-      + '<button type="button" class="btn sec small" id="cz-rotate">ROTATE (R)</button>'
-      + '<button type="button" class="btn sec small" id="cz-kpi">KPI REVIEW</button>'
-      + '<button type="button" class="btn sec small" id="cz-store">STORE</button>'
-      + '<button type="button" class="btn sec small" id="cz-sell">SELL ' + money(g.buy_cost / 2) + '</button></div>'
-      + '<div class="cz-sec" id="cz-rtp"><div class="cz-sec-h"><span>RTP &amp; HOLD</span><b id="rtp-val">' + pct(m.rtp) + ' · hold ' + pct(1 - m.rtp) + '</b></div>'
-      + '<input id="rtp-range" type="range" min="' + g.min_rtp + '" max="' + g.max_rtp + '" step="0.001" value="' + m.rtp + '" style="width:100%;margin-bottom:6px">'
-      + '<div class="rtp-row"><button type="button" class="btn sec small" id="rtp-down" style="flex:1">− 0.5%</button><button type="button" class="btn sec small" id="rtp-def" style="flex:1">Default ' + pct(g.default_rtp) + '</button><button type="button" class="btn sec small" id="rtp-up" style="flex:1">+ 0.5%</button></div></div>'
-      + '<div class="cz-sec" id="cz-bets"><div class="cz-sec-h"><span>BET RANGE</span><b>' + betRange(m) + '</b></div>'
-      + '<div class="cz-presets">' + st.bet_presets.map((p) => '<button type="button" class="cz-preset' + (m.bet_preset === p.id ? " on" : "") + '" data-preset="' + p.id + '"><b>' + esc(p.name) + '</b><span>' + money2(p.min_bet) + '–' + money2(p.max_bet) + '</span></button>').join("") + '</div>'
-      + '<div class="cz-bet-row"><span>Min</span><button type="button" class="btn sec small" data-step="min:-1">−</button><select id="cz-min">' + opt(m.min_bet) + '</select><button type="button" class="btn sec small" data-step="min:1">+</button></div>'
-      + '<div class="cz-bet-row"><span>Max</span><button type="button" class="btn sec small" data-step="max:-1">−</button><select id="cz-max">' + opt(m.max_bet) + '</select><button type="button" class="btn sec small" data-step="max:1">+</button></div>'
-      + '<div class="hint" id="cz-fits">Who can sit here: ' + (fits.length ? fits.map((t) => '<span class="pdot p-' + t.replace(/\s+/g, "").toLowerCase() + '"></span>' + t).join(" ") : "nobody") + '</div></div>'
-      + '<div class="cz-sec" id="cz-look"><div class="cz-sec-h"><span>CABINET LOOK</span><b>' + (isModular(g) ? "Upright v1" : esc(g.cabinet_art)) + '</b></div>'
-      + (isModular(g) ? lookControls(g, m) : '<p class="hint">Painted ' + esc(g.cabinet_art) + ' cabinet. Body / LED colour and topper / belly art are on Upright v1 cabinets.</p>') + '</div>';
+    const g = S.cat[m.game];
+    const sh = selBank ? (shapes[selBank.shape] || { name: selBank.shape, seats: selBank.uids.length }) : null;
+    const seatCount = selBank ? selBank.uids.length : 1;
+    const curTrope = window.CT_ASSETS.tropeForGame(m.game, m);
+    html += '<div class="insp-head"><img src="' + cabImg(g, "sw", m, true) + '" alt=""><div>'
+      + '<b>' + esc(m.game) + '</b>'
+      + '<div class="muted" style="font-size:11px">' + (sh ? esc(sh.name) + ' · ' + seatCount + ' front-facing seats' : 'Single unit · ' + coordOf(m)) + '</div>'
+      + '<div class="muted" style="font-size:11px">Upkeep ' + money(g.daily_upkeep * seatCount) + '/day · ' + g.vol + ' vol</div>'
+      + '</div></div>';
+    // RTP controls (whole bank)
+    html += '<div class="cz-card"><div class="cz-row"><b>RTP (whole bank)</b><span class="num">' + pct(m.rtp, 1) + '</span></div>'
+      + '<div class="rtp-row" style="margin-top:6px;display:flex;gap:6px">'
+      + '<button type="button" id="rtp-down" class="btn sec small">− 0.5%</button>'
+      + '<button type="button" id="rtp-up" class="btn sec small">+ 0.5%</button>'
+      + '<button type="button" id="btn-unit-kpi" class="btn sec small" style="margin-left:auto">Unit KPI</button>'
+      + '</div></div>';
+    // Bet presets (whole bank)
+    html += '<div id="cz-bets" class="cz-card" style="margin-top:8px"><div class="cz-row"><b>Bet range</b><span class="num">' + betRange(m) + '</span></div>'
+      + '<div class="preset-row" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">'
+      + st.floor.bet_presets.map((pr) => '<button type="button" class="btn sec small preset-btn' + (m.min_bet === pr.min_bet && m.max_bet === pr.max_bet ? ' on' : '') + '" data-preset="' + pr.id + '">' + esc(pr.name) + '</button>').join("")
+      + '</div><div class="muted" style="font-size:10.5px;margin-top:6px">Fits: ' + esc(whoFits(m)) + '</div></div>';
+    // 6 Trope Cabinet selector (front-facing only!)
+    html += '<div id="cz-look" class="cz-card" style="margin-top:8px"><b>Cabinet trope</b><div class="bank-trope-row">'
+      + Object.entries(window.CT_ASSETS.cabinets).map(([tk, tv]) =>
+        '<button type="button" class="bank-trope-btn' + (curTrope === tk ? ' on' : '') + '" data-trope="' + tk + '"><img src="' + tv.idle + '" alt=""><span>' + esc(tv.label) + '</span></button>'
+      ).join("") + '</div></div>';
+    // Bank actions (Move / Store / Sell — NO Rotate button!)
+    html += '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">'
+      + (selBank ? '<button type="button" id="btn-move-bank" class="btn sec small">Move bank</button>' : '')
+      + '<button type="button" id="btn-store-bank" class="btn sec small">Store</button>'
+      + '<button type="button" id="btn-sell-bank" class="btn sec small">Sell ' + money((g.buy_cost * seatCount) / 2) + '</button>'
+      + '</div>';
   }
   html += '</div>';
-  if (S.placing) {
-    const pg = S.cat[S.placing.game];
-    const isStored = !!S.placing.uid;
-    html += '<div class="build-placing"><div class="build-sec-lbl">PLACING NOW</div><div class="placing-box">'
-      + '<img class="pv" src="' + cabImg(pg, S.pFacing) + '" alt="">'
-      + '<div class="pi"><b>' + esc(pg.game) + '</b>' + (isStored ? " · from storage" : " · " + money(pg.buy_cost) + " · " + money(pg.daily_upkeep) + "/day upkeep") + '<br>Click a carpet tile to place. <b>R</b> turns it (facing ' + FACE_NAME[S.pFacing] + '). <b>Esc</b> to stop.</div>'
-      + '<button type="button" class="btn pri small" id="btn-cancel-place" style="height:36px;line-height:1.1">DONE<br>PLACING</button>'
-      + '</div><div class="placing-foot">Locked and unaffordable cabinets are greyed out and can\'t be picked.</div></div>';
-  } else if (tab === "store") {
-    html += '<div class="build-placing"><div class="placing-foot" style="margin:0">Locked and unaffordable cabinets are greyed out and can\'t be picked.</div></div>';
-  }
-  const openTiles = st.floor.cols * st.floor.rows - st.floor.blocked.length - floorMs.length;
-  html += '<div class="build-floor-foot"><div class="build-sec-lbl" style="margin-bottom:4px">FLOOR</div><div class="fstats-row">'
-    + '<div><span>Machines</span><b>' + floorMs.length + '</b></div>'
-    + '<div><span>Open tiles</span><b>' + openTiles + '</b></div>'
-    + '<div><span>Daily upkeep</span><b>' + money(st.upkeep) + '</b></div>'
-    + '<div><span>Guests yest.</span><b>' + (S.lastGuests !== undefined ? S.lastGuests : "–") + '</b></div>'
-    + '<div><span>Floor size</span><b>' + st.floor.cols + ' × ' + st.floor.rows + '</b></div>'
-    + '</div></div>';
+
   side.innerHTML = html;
   restoreCzScroll(side, keepScroll);
+
+  // Wire tab buttons
   $$(".btab", side).forEach((b) => b.onclick = () => {
     S.buildTab = b.dataset.btab;
-    S.carpetPreview = null;                        // switching tabs drops an unbought carpet preview
-    S.czSel = null;
-    if (S.buildTab !== "store" && S.buildTab !== "cabinets") S.placing = null;
+    if (S.buildTab !== "store") S.placing = null;
+    S.movingBank = null;
     renderAll();
   });
-  const bs = $("#btn-back-store", side);
-  if (bs) bs.onclick = () => { S.czSel = null; S.buildTab = "store"; renderAll(); };
-  const cp = $("#btn-cancel-place", side);
-  if (cp) cp.onclick = () => { S.placing = null; renderAll(); };
+  const backBtn = $("#btn-back-store", side);
+  if (backBtn) backBtn.onclick = () => { S.buildTab = "store"; S.czSel = null; renderAll(); };
+
   if (tab === "store") {
-    $$(".scard", side).forEach((c) => c.onclick = () => {
-      if (c.disabled) return;
-      const gname = c.dataset.game;
-      S.placing = S.placing && !S.placing.uid && S.placing.game === gname ? null : { game: gname };
+    $$(".bank-shape-btn", side).forEach((b) => b.onclick = () => {
+      S.bankShape = b.dataset.shape;
+      renderAll();
+    });
+    $$(".scard", side).forEach((b) => b.onclick = async () => {
+      const game = b.dataset.game;
+      // If user clicked an empty spot first and it's compatible, buy immediately!
+      if (S.targetSpot) {
+        const sp = spots.find((x) => x.id === S.targetSpot && !x.locked && !x.bank_id);
+        if (sp && sp.shapes.includes(S.bankShape)) {
+          const j = await act("/api/buy-bank", { game, spot_id: sp.id, shape: S.bankShape });
+          if (j) {
+            S.targetSpot = null;
+            S.czSel = j.result.uids[0];
+            S.buildTab = "machine";
+            toast(`Placed ${curShape.name} of ${game} on ${sp.name}`);
+            renderAll();
+            return;
+          }
+        }
+      }
+      S.placing = { game };
       S.moving = null;
+      S.movingBank = null;
+      toast(`Click a highlighted open spot to place ${curShape.name} of ${game}`);
       renderAll();
     });
   }
-  if (tab === "floor") wireOnFloor(side);
   if (tab === "cabinets") {
-    $$(".place-stored", side).forEach((b) => b.onclick = () => {
-      const uid = b.closest(".store-item").dataset.uid;
-      const sm = st.machines.find((x) => x.uid === uid);
-      S.placing = { uid, game: sm.game }; S.pFacing = facingOf(sm); renderAll();
+    $$(".place-stored-bank", side).forEach((b) => b.onclick = () => {
+      const bid = b.closest(".store-item").dataset.bank;
+      S.placing = { bank_id: bid };
+      S.movingBank = null;
+      toast("Click a highlighted open spot to place this bank");
+      renderAll();
     });
-    $$(".sell-stored", side).forEach((b) => b.onclick = () => sellMachine(b.closest(".store-item").dataset.uid));
+    $$(".sell-stored-bank", side).forEach((b) => b.onclick = async () => {
+      const bid = b.closest(".store-item").dataset.bank;
+      const j = await act("/api/sell-bank", { bank_id: bid });
+      if (j) toast("Sold bank for " + money(j.result.refund));
+    });
+    $$(".sell-stored", side).forEach((b) => b.onclick = async () => {
+      const uid = b.closest(".store-item").dataset.uid;
+      const j = await act("/api/sell", { uid });
+      if (j) toast("Sold cabinet for " + money(j.result.refund));
+    });
+  }
+  if (tab === "floor") {
+    $$(".inspect-bank", side).forEach((b) => b.onclick = () => {
+      S.czSel = b.closest(".store-item").dataset.uid;
+      S.buildTab = "machine";
+      renderAll();
+    });
+    wireOnFloor(side);
   }
   if (tab === "machine" && m) {
-    const g = S.cat[m.game];
-    $("#cz-move").onclick = () => startMove(m);
-    $("#cz-rotate").onclick = () => rotateSelected(m.uid);
-    $("#cz-kpi").onclick = () => openUnitReview(m.uid);
-    $("#cz-store").onclick = async () => { const j = await act("/api/store", { uid: m.uid }); if (j) { S.czSel = null; S.buildTab = "cabinets"; renderAll(); toast(g.game + " moved to storage"); } };
-    $("#cz-sell").onclick = async () => { if (await sellMachine(m.uid)) { S.czSel = null; S.buildTab = "store"; renderAll(); } };
-    const rng = $("#rtp-range");
-    const sendRtp = async (v) => { const j = await act("/api/rtp", { uid: m.uid, rtp: v }); if (j) toast(g.game + " RTP set to " + pct(j.result.rtp)); };
-    rng.oninput = () => { $("#rtp-val").textContent = pct(+rng.value) + " · hold " + pct(1 - rng.value); };
-    rng.onchange = () => sendRtp(+rng.value);
-    $("#rtp-up").onclick = () => sendRtp(Math.round((m.rtp + 0.005) * 1000) / 1000);
-    $("#rtp-down").onclick = () => sendRtp(Math.round((m.rtp - 0.005) * 1000) / 1000);
-    $("#rtp-def").onclick = () => sendRtp(g.default_rtp);
-    const setBet = async (body, what) => { const j = await act("/api/machine-bet", { uid: m.uid, ...body }); if (j) toast(g.game + " · " + coordOf(j.result) + " bets " + betRange(j.result) + (what ? " (" + what + ")" : "")); };
-    $$(".cz-preset", side).forEach((b) => b.onclick = () => setBet({ preset: b.dataset.preset }, b.querySelector("b").textContent));
-    const steps = [...$("#cz-min").options].map((o) => +o.value);
-    const send = (k, v) => { let mn = k === "min" ? v : m.min_bet, mx = k === "max" ? v : m.max_bet; if (mn > mx) { if (k === "min") mx = mn; else mn = mx; } return setBet({ min_bet: mn, max_bet: mx }); };
-    $("#cz-min").onchange = (e) => send("min", +e.target.value);
-    $("#cz-max").onchange = (e) => send("max", +e.target.value);
-    $$("[data-step]", side).forEach((b) => b.onclick = () => {
-      const [k, d] = b.dataset.step.split(":"), cur = k === "min" ? m.min_bet : m.max_bet;
-      const i = Math.max(0, Math.min(steps.length - 1, steps.indexOf(cur) + +d));
-      if (steps[i] !== cur) send(k, steps[i]);
-    });
-    if (isModular(g)) wireLook(g, m);
+    const cfg = async (patch) => {
+      if (selBank) await act("/api/bank-config", { bank_id: selBank.id, ...patch });
+      else if (patch.rtp != null) await act("/api/rtp", { uid: m.uid, rtp: patch.rtp });
+      else if (patch.preset) await act("/api/machine-bet", { uid: m.uid, preset: patch.preset });
+    };
+    const ru = $("#rtp-up", side), rd = $("#rtp-down", side);
+    if (ru) ru.onclick = () => cfg({ rtp: Math.round((m.rtp + 0.005) * 10000) / 10000 });
+    if (rd) rd.onclick = () => cfg({ rtp: Math.round((m.rtp - 0.005) * 10000) / 10000 });
+    $$(".preset-btn", side).forEach((b) => b.onclick = () => cfg({ preset: b.dataset.preset }));
+    $$(".bank-trope-btn", side).forEach((b) => b.onclick = () => cfg({ trope: b.dataset.trope }));
+    const uk = $("#btn-unit-kpi", side);
+    if (uk) uk.onclick = () => openUnitReview(m.uid);
+    const mv = $("#btn-move-bank", side);
+    if (mv && selBank) mv.onclick = () => { S.movingBank = selBank.id; S.placing = null; toast("Click an open compatible spot to move this bank"); renderAll(); };
+    const stB = $("#btn-store-bank", side);
+    if (stB) stB.onclick = async () => {
+      const j = selBank ? await act("/api/store-bank", { bank_id: selBank.id }) : await act("/api/store", { uid: m.uid });
+      if (j) { S.czSel = null; S.buildTab = "cabinets"; renderAll(); toast("Stored off the floor"); }
+    };
+    const slB = $("#btn-sell-bank", side);
+    if (slB) slB.onclick = async () => {
+      const j = selBank ? await sellBank(selBank.id) : await sellMachine(m.uid);
+      if (j) { S.czSel = null; S.buildTab = "store"; renderAll(); }
+    };
   }
   if (tab === "env") {
     $$(".carpet-opt", side).forEach((b) => b.onclick = () => {
       const c = st.floor.carpets.find((x) => x.id === b.dataset.carpet);
-      S.carpetPreview = c.id === st.floor.carpet ? null : c.id;   // preview only; nothing is bought or laid yet
+      S.carpetPreview = c.id === st.floor.carpet ? null : c.id;
       renderAll();
     });
     const cb = $("#carpet-buy", side);
@@ -1820,7 +2161,7 @@ function renderCustomize(side) {
     const ex = $("#cz-expand");
     if (ex) ex.onclick = async () => {
       const nt = st.floor.next_tier;
-      const yes = await confirmDialog({ title: "EXPAND TO " + nt.cols + " × " + nt.rows + "?", body: "<p><b>" + esc(nt.name) + "</b> grows the floor from " + st.floor.cols + " × " + st.floor.rows + " to " + nt.cols + " × " + nt.rows + " (" + nt.tiles + " tiles) for <b>" + money(nt.cost) + "</b>. Every machine keeps its coordinate; the cashier cage moves to the new right corner.</p>", ok: "EXPAND FOR " + money(nt.cost), id: "expand" });
+      const yes = await confirmDialog({ title: "EXPAND TO " + nt.cols + " × " + nt.rows + "?", body: "<p><b>" + esc(nt.name) + "</b> grows the floor from " + st.floor.cols + " × " + st.floor.rows + " to " + nt.cols + " × " + nt.rows + " (" + nt.tiles + " tiles) for <b>" + money(nt.cost) + "</b>, unlocking new bank spots.</p>", ok: "EXPAND FOR " + money(nt.cost), id: "expand" });
       if (!yes) return;
       const j = await act("/api/expand-floor", { tier: nt.tier });
       if (j) { fitFloor(); toast("Floor expanded to " + j.result.cols + " × " + j.result.rows); }
@@ -1862,8 +2203,8 @@ function wire() {
   };
   $("#btn-menu").onclick = () => { if (S.running) return; show("setup"); renderSetup(); };
   $("#btn-play-buy").onclick = () => enterCustomize(null, "store");
-  $("#btn-floor-stats").onclick = () => { S.statsOpen = !S.statsOpen; syncChrome(); };
-  $("#btn-close-stats").onclick = () => { S.statsOpen = false; syncChrome(); };
+  $("#btn-floor-stats").onclick = () => { S.statsOpen = !S.statsOpen; syncChrome(); fitFloor(); };
+  $("#btn-close-stats").onclick = () => { S.statsOpen = false; syncChrome(); fitFloor(); };
   $("#btn-zoom-in").onclick = () => { S.zoom = Math.min(2.0, Math.round((S.zoom + 0.15) * 100) / 100); fitFloor(); };
   $("#btn-zoom-out").onclick = () => { S.zoom = Math.max(0.65, Math.round((S.zoom - 0.15) * 100) / 100); fitFloor(); };
   $("#btn-zoom-reset").onclick = () => { S.zoom = 1; S.panX = 0; S.panY = 0; fitFloor(); };
@@ -1918,7 +2259,7 @@ function wire() {
     if (e.key !== "Escape") return;
     if (!$("#modal").hidden) return closeModal();
     if (!$("#ctx").hidden) return closeCtx();
-    if (S.placing || S.moving) { S.placing = null; S.moving = null; renderAll(); return; }
+    if (S.placing || S.moving || S.movingBank) { S.placing = null; S.moving = null; S.movingBank = null; renderAll(); return; }
     if (S.tool === "customize") exitCustomize();
   });
   // text filter buttons need no image swap

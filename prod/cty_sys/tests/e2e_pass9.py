@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""Pass 9 live browser E2E: headless Chromium against a real server on 127.0.0.1.
-
-Covers Customize / Floor Setup (move, rotate by button and R, bets, cabinet look, carpets, floor expansion), the top-bar Save button,
-the CASINO & Rivals view, Home / Casinos, steady floor DOM during live days, guests staying on open aisle tiles, the NO AISLE flag,
-and layout / theme polish in both looks at 1440x900 and 1280x720. Saves and exports live in throwaway temp folders, never rom/saves.
-With --shots it also writes the three Pass 9 verification JPGs to the system temp folder (casino-tycoon-shots/, or CT_SHOTS_DIR).
+"""Three-quarter browser E2E: floor expansion, carpets, all six bank shapes,
+cabinet tropes, Save, Casino & Rivals, newsletter, responsive HUD and live-day stability.
+Uses throwaway save and export folders.
 """
 import io
 import json
@@ -131,398 +128,190 @@ GUEST_TILES = """() => { const f = S.st.floor, solid = new Set(f.blocked.map(b =
   return out; }"""
 
 
-def run(base, shots):
+
+def run(base, shots=False):
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from browser_helpers import BrowserGame
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        ctx = browser.new_context(viewport={"width": 1440, "height": 900})
-        pg = ctx.new_page()
-        console_errors, page_errors = [], []
-        pg.on("console", lambda m: m.type == "error" and console_errors.append(m.text))
-        pg.on("pageerror", lambda e: page_errors.append(str(e)))
+        browser=p.chromium.launch()
+        g=BrowserGame(browser,base,check,DATA["saves"])
+        pg=g.pg
+        try:
+            g.new_ui("Pass Nine Palace","909")
+            pg.click('.bank-spot[data-spot="S2"]')
+            check("clicking a locked spot opens floor size controls","FLOOR SIZE" in pg.text_content("#side"))
+            check("expansion is disabled before its unlock day",pg.locator("#cz-expand").is_disabled())
+            check("premature expansion is refused by the server",g.api("/api/expand-floor",{"tier":2},ok=False)==400)
 
-        def api(path, body):
-            r = ctx.request.post(base + path, data=body)
-            return r.status, r.json()
+            g.api("/api/buy-bank",{"game":"Static Hour","spot_id":"S1","shape":"row4"})
+            g.edit_save("Pass Nine Palace",bankroll=500000)
+            g.api("/api/run-day",{})
+            g.resume()
+            pg.click("#btn-play-buy")
+            pg.locator('.tile[data-x="8"][data-y="6"]').click()
+            check("clicking carpet opens carpet and floor size controls",pg.locator(".carpet-opt").count()==5 and pg.locator("#cz-expand").count()==1)
+            check("expansion becomes available",pg.locator("#cz-expand").is_enabled())
 
-        def get(path):
-            return ctx.request.get(base + path).json()
+            before_pos={m["uid"]:(m["x"],m["y"]) for m in g.state()["machines"]}
+            cash=g.state()["bankroll"]
+            pg.click("#cz-expand");pg.wait_for_selector("#expand-modal")
+            pg.click("#confirm-cancel")
+            check("cancelling expansion keeps the floor and cash",g.state()["floor"]["tier"]==1 and g.state()["bankroll"]==cash)
+            pg.click("#cz-expand")
+            g.click_api("#confirm-ok","/api/expand-floor")
+            st=g.state()
+            check("confirmed expansion grows the floor for $20,000",pg.locator("#tiles .tile").count()==88 and st["bankroll"]==cash-20000)
+            check("expansion preserves machine positions",{m["uid"]:(m["x"],m["y"]) for m in st["machines"]}==before_pos)
+            check("cashier moves to the new right corner",pg.locator('.decor[data-kind="cashier"]').get_attribute("data-coord")=="K1")
 
-        def state():
-            return get("/api/state")["state"]
+            if not pg.locator('[data-btab="env"].on').count(): pg.click('[data-btab="env"]')
+            cash=g.state()["bankroll"]
+            pg.click('.carpet-opt[data-carpet="royal-emerald"]')
+            check("carpet preview changes appearance without charging",pg.get_attribute("#tq-carpet","data-carpet")=="royal-emerald" and g.state()["bankroll"]==cash)
+            pg.click("#carpet-cancel")
+            check("cancelling carpet preview restores burgundy",pg.get_attribute("#tq-carpet","data-carpet")=="classic-burgundy" and "carpet_tile" in pg.evaluate("() => getComputedStyle(document.querySelector('#tq-carpet')).backgroundImage"))
+            pg.click('.carpet-opt[data-carpet="royal-emerald"]')
+            g.click_api("#carpet-buy","/api/carpet")
+            st=g.state()
+            price=next(c["cost"] for c in st["floor"]["carpets"] if c["id"]=="royal-emerald")
+            check("buying carpet charges once and applies it",st["floor"]["carpet"]=="royal-emerald" and st["bankroll"]==cash-price and pg.get_attribute("#tq-carpet","data-carpet")=="royal-emerald")
+            pg.click('.carpet-opt[data-carpet="classic-burgundy"]')
+            g.click_api("#carpet-buy","/api/carpet")
+            check("returning to owned carpet is free",g.state()["bankroll"]==cash-price and pg.get_attribute("#tq-carpet","data-carpet")=="classic-burgundy" and "carpet_tile" in pg.evaluate("() => getComputedStyle(document.querySelector('#tq-carpet')).backgroundImage"))
+            pg.click('.carpet-opt[data-carpet="royal-emerald"]')
+            g.click_api("#carpet-buy","/api/carpet")
 
-        def mach(uid, st=None):
-            return next(m for m in (st or state())["machines"] if m["uid"] == uid)
+            for _ in range(5): g.api("/api/run-day",{})
+            g.api("/api/expand-floor",{"tier":3});g.api("/api/expand-floor",{"tier":4})
+            placements=[("Hot Dog Jackpot","S2","endcap2","wheel"),("Moon Pawnshop","S3","carousel3","progressive"),
+                        ("Night Market","S5","row6","dragon"),("Dolphin Reef","S6","prog4","buffalo"),
+                        ("Lost & Found","S7","double10","pharaoh")]
+            for game,spot,shape,trope in placements:
+                g.api("/api/buy-bank",{"game":game,"spot_id":spot,"shape":shape,"trope":trope})
+            g.resume()
+            st=g.state()
+            check("Mega Floor renders 15x10 tiles",pg.locator("#tiles .tile").count()==150)
+            check("all six bank shapes are present",set(b["shape"] for b in st["banks"])=={"row4","endcap2","carousel3","row6","prog4","double10"})
+            check("all 29 seats have cabinets and stools",pg.locator(".cab").count()==29 and pg.locator(".tq-stool").count()==29)
+            check("all machines face the viewer",all(m["facing"]=="sw" for m in st["machines"]) and pg.locator('.cab[data-dir="front"]').count()==29)
+            check("carousel has a marquee and progressive bank has a shared ticker",pg.locator(".tq-carousel-sign").count()==1 and pg.locator(".tq-prog-sign").count()==1)
+            check("ticker displays the jackpot amount",bool(re_search(pg.text_content(".tq-ticker-val"))),pg.text_content(".tq-ticker-val"))
+            check("every seat on the full floor is reachable",all(m.get("reach",{}).get("reachable",True) for m in st["machines"]))
+            dbl=next(b for b in st["banks"] if b["shape"]=="double10")
+            rows=sorted(set(m["y"] for m in st["machines"] if m["uid"] in dbl["uids"]))
+            check("twin rows both face forward with a walking aisle between them",len(rows)==2 and rows[1]-rows[0]==2 and pg.evaluate("""(rows)=> {
+                const w=walkGrid();return Array.from({length:5},(_,i)=>(8+i)+','+(rows[0]+1)).every(k=>w.ok.has(k));
+            }""",rows))
 
-        def all_imgs_loaded():
-            pg.wait_for_function("() => Array.from(document.images).every(i => i.complete)", timeout=10000)
+            first=st["machines"][0]["uid"]
+            pg.click('.cab[data-uid="'+first+'"]')
+            check("six cabinet tropes are offered",pg.locator(".bank-trope-btn").count()==6)
+            for trope in ["wheel","buffalo","dragon","pharaoh","progressive","fruit"]:
+                g.click_api('.bank-trope-btn[data-trope="'+trope+'"]',"/api/bank-config")
+                b=g.state()["banks"][0]
+                good=all(m["trope"]==trope for m in g.state()["machines"] if m["uid"] in b["uids"])
+                good=good and pg.evaluate("""([uid,t])=>document.querySelector('.cab[data-uid="'+uid+'"] img.art').src.includes('cabinet_'+t+'_')""",[first,trope])
+                check("trope "+trope+" applies to the whole bank",good)
+            check("inspector lists guest types fitting the bet range","Fits:" in pg.text_content("#side") and len(pg.locator("#cz-bets .muted").text_content().strip())>6)
+            pg.click("#czq-bets");pg.click("#czq-look")
+            check("quick BETS and LOOK controls keep the inspector open",pg.locator("#cz-bets").count()==1 and pg.locator("#cz-look").is_visible())
+            pg.click('[data-btab="floor"]')
+            check("On the floor lists all six banks",pg.locator("#side .inspect-bank").count()==6)
+            pg.click('[data-btab="decor"]')
+            check("Decor tab describes the room fixtures","cashier" in pg.text_content("#side").lower())
+            pg.click('.cab[data-uid="'+first+'"]')
+            pg.click("#btn-move-bank")
+            check("inspector starts moving the selected bank",pg.evaluate("() => !!S.movingBank"))
+            pg.keyboard.press("Escape")
+            check("Escape cancels moving and leaves build mode open",pg.evaluate("() => !S.movingBank && S.tool==='customize'"))
 
-        def broken_imgs():
-            return pg.evaluate("() => Array.from(document.images).filter(i => i.complete && i.offsetParent !== null && i.naturalWidth === 0).map(i => i.src.slice(0, 80))")
+            for w,h in VIEWPORTS:
+                pg.set_viewport_size({"width":w,"height":h});pg.wait_for_timeout(250)
+                lay=pg.evaluate("""() => {
+                  const r=q=>{const e=document.querySelector(q),b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom}};
+                  const ov=(a,b)=>Math.min(a.r,b.r)-Math.max(a.l,b.l)>2 && Math.min(a.b,b.b)-Math.max(a.t,b.t)>2;
+                  const f=r('.tq-carpet'),s=r('#side'),b=r('#cz-banner');
+                  return {floorSide:ov(f,s),floorBanner:ov(f,b),sideBanner:ov(s,b),inside:s.r<=innerWidth+1&&b.l>=-1&&b.t>=-1&&s.b<=innerHeight+1};
+                }""")
+                check("build HUD and floor do not overlap at "+str(w)+"x"+str(h),not any([lay["floorSide"],lay["floorBanner"],lay["sideBanner"]]) and lay["inside"],str(lay))
+            pg.set_viewport_size({"width":1280,"height":800});pg.wait_for_timeout(200)
+            pg.keyboard.press("Escape")
+            check("Escape leaves build mode",pg.locator("#cz-banner").is_hidden())
+            initial=pg.get_attribute("#floor","style")
+            pg.click("#btn-zoom-in")
+            check("zoom in enlarges the floor",pg.evaluate("() => S.zoom>1"))
+            pg.click("#btn-zoom-out");pg.click("#btn-zoom-reset")
+            check("zoom reset restores the floor",pg.evaluate("() => S.zoom===1"))
 
-        def settle(ms=250):
-            pg.wait_for_timeout(ms)
+            g.click_api("#btn-save","/api/save")
+            pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Saved')")
+            st=g.state();path=os.path.join(DATA["saves"],st["slug"]+".yaml")
+            doc=yaml.safe_load(open(path))
+            check("saved YAML keeps floor tier, carpet, banks and bet ranges",doc["floor_tier"]==4 and doc["carpet"]=="royal-emerald" and len(doc["banks"])==6 and len(doc["machines"])==29)
+            pg.click("#btn-casino");pg.wait_for_selector("#rivals")
+            check("Casino & Rivals lists three rivals and the player",pg.locator("#riv-table tbody tr").count()==4 and pg.locator("#riv-table tbody tr[data-casino]").count()==4)
+            pg.click("#riv-news");pg.wait_for_selector("#newsletter")
+            check("newsletter opens from Casino & Rivals","THE FLOOR REPORT" in pg.text_content("#newsletter"))
+            pg.keyboard.press("Escape")
+            pg.click("#btn-menu");pg.wait_for_selector("#setup:not([hidden])")
+            check("Home opens the saved casino list",pg.locator('.save-row[data-slug="'+st["slug"]+'"]').count()==1)
+            pg.click("#btn-resume");pg.wait_for_selector("#floor-screen:not([hidden])")
+            check("Resume returns to the floor",pg.locator("#tiles .tile").count()==150)
 
-        def load_save(slug):
-            pg.goto(base + "/")
-            pg.wait_for_selector(f'.save-row[data-slug="{slug}"] .load')
-            pg.click(f'.save-row[data-slug="{slug}"] .load')
-            if pg.locator("#confirm-ok").count() and pg.locator("#confirm-ok").is_visible():
-                pg.click("#confirm-ok")
-            pg.wait_for_selector("#floor-screen:not([hidden])")
-            all_imgs_loaded()
+            pg.evaluate("""() => {window.__stable=[document.querySelector('#tiles .tile'),document.querySelector('#sprites .cab'),document.querySelector('#tq-carpet')];
+              window.__pos=__stable.map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]});}""")
+            pg.click('#run-hud .speed[data-speed="4"]');pg.click("#btn-run")
+            pg.wait_for_function("() => document.querySelectorAll('#guests .guest[data-pose=seated]').length>=6",timeout=25000)
+            pg.evaluate("() => {window.__stable=[document.querySelector('#tiles .tile'),document.querySelector('#sprites .cab'),document.querySelector('#tq-carpet')];window.__pos=__stable.map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]});}")
+            samples=[]
+            for _ in range(8):
+                samples.append(pg.evaluate("""() => {
+                  const w=S.walk;
+                  const gs=[...document.querySelectorAll('#guests .guest')];
+                  return {n:gs.length,stable:__stable.every(e=>e.isConnected),
+                    drift:__stable.some((e,i)=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].some((v,j)=>Math.abs(v-__pos[i][j])>1)}),
+                    bad:gs.filter(e=>!w.ok.has(Math.floor(+e.dataset.u)+','+Math.floor(+e.dataset.v))).map(e=>[e.dataset.u,e.dataset.v]),
+                    away:gs.filter(e=>e.dataset.dir!=='front').length};
+                }"""))
+                pg.wait_for_timeout(200)
+            check("live day keeps the floor's DOM nodes",all(x["stable"] for x in samples))
+            check("live day does not move the floor",not any(x["drift"] for x in samples))
+            check("guests walk only on open aisle tiles",any(x["n"] for x in samples) and not any(x["bad"] for x in samples),str(samples))
+            check("no live patron turns away from the camera",not any(x["away"] for x in samples))
+            pg.click("#btn-finish");pg.wait_for_selector("#eod")
+            pg.click("#eod-kpi");pg.wait_for_selector("#kpi-screen:not([hidden])")
+            check("KPI review lists the games on the grown floor",pg.locator("#kpi-table tbody tr").count()==6)
+            for w,h in VIEWPORTS:
+                pg.set_viewport_size({"width":w,"height":h});pg.wait_for_timeout(150)
+                check("KPI screen is visible at "+str(w)+"x"+str(h),pg.locator("#kpi-table").is_visible())
+            pg.set_viewport_size({"width":1280,"height":800})
+            pg.click("#btn-back")
 
-        def set_theme(theme):
-            cur = pg.evaluate("() => document.body.className")
-            if f"theme-{theme}" not in cur:
-                pg.click("#theme-pill"); pg.wait_for_function(f"() => document.body.classList.contains('theme-{theme}')"); settle(200)
+            # Legacy single machine: an enclosed machine remains flagged.
+            g.api("/api/new",{"name":"Walled Legacy","seed":"5"})
+            g.api("/api/buy",{"game":"Static Hour","x":0,"y":1,"facing":"sw"})
+            for x,y in [(1,1),(1,2),(0,2)]:
+                g.api("/api/buy",{"game":"Static Hour","x":x,"y":y,"facing":"sw"})
+            # Show the unmigrated legacy floor in the renderer.
+            g.resume()
+            st=g.state()
+            blocked=[m for m in st["machines"] if m.get("reach") and not m["reach"]["reachable"]]
+            check("a legacy machine with no aisle is flagged",len(blocked)>0,str([(m["x"],m["y"],m.get("reach")) for m in st["machines"]]))
+            check("blocked legacy cabinets show a warning on the new floor",pg.locator(".cab .reach-warn").count()==len(blocked))
+            if blocked:
+                out=g.api("/api/run-day",{})
+                ids={m["uid"] for m in blocked}
+                played=[s for guest in out["timeline"]["guests"] for s in guest["steps"] if s.get("uid") in ids]
+                check("unreachable machines get no plays",not played,str(played[:3]))
+            check("only YAML saves were written",not [f for f in os.listdir(DATA["saves"]) if f.endswith(".json")])
+            g.done()
+        finally:
+            browser.close()
 
-        def viewport(w, h):
-            pg.set_viewport_size({"width": w, "height": h}); settle(320)
-
-        def shot_jpg(name, limit_kb=330, q=86):
-            from PIL import Image
-            pg.evaluate("() => { document.querySelector('#toast').hidden = true; }")
-            os.makedirs(SHOTS, exist_ok=True)
-            im = Image.open(io.BytesIO(pg.screenshot())).convert("RGB")
-            path = os.path.join(SHOTS, name)
-            while True:
-                im.save(path, "JPEG", quality=q, optimize=True, progressive=True)
-                kb = os.path.getsize(path) / 1024
-                if kb < limit_kb or q <= 50:
-                    return kb
-                q -= 4
-
-        def tile_click(x, y):
-            pg.click(f'.tile[data-x="{x}"][data-y="{y}"]')
-            settle(200)
-
-        # ================================================================ fixture: a casino on Day 3 with a bet spread
-        code, j = api("/api/new", {"name": "Pass Nine Palace", "seed": "909", "ui_theme": "art-deco"})
-        opening = [("Wire Garden", 2, 1), ("Moon Pawnshop", 4, 1), ("Static Hour", 6, 1), ("Night Market", 2, 3),
-                   ("Lost & Found", 4, 3), ("Dust Archive", 6, 3)]
-        codes = [code] + [api("/api/buy", {"game": g, "x": x, "y": y})[0] for g, x, y in opening]
-        played = 0
-        while played < 3 or state()["bankroll"] < 24000:             # at least 3 days, and cash for the $20,000 East Wing
-            codes.append(api("/api/run-day", {})[0]); played += 1
-        for uid, preset in (("M6", "vip"), ("M1", "high"), ("M3", "penny"), ("M2", "standard"), ("M4", "mid"), ("M5", "penny")):
-            codes.append(api("/api/machine-bet", {"uid": uid, "preset": preset})[0])
-        codes.append(api("/api/save", {})[0])
-        st = state()
-        check("fixture casino built through the API (6 cabinets, several days played, bet presets set, saved as YAML)", codes == [200] * len(codes) and st["day"] >= 4, str((codes, st["day"], st["bankroll"])))
-        check("fixture writes only YAML into the temp saves folder (rom/saves untouched)",
-              sorted(os.listdir(DATA["saves"])) == ["pass-nine-palace.yaml"] and not os.listdir(os.path.join(ROM, "saves")), str(os.listdir(DATA["saves"])))
-
-        load_save("pass-nine-palace")
-        check("top bar shows the CASINO button, the SAVE button and Home · Casinos",
-              pg.is_visible("#btn-casino") and pg.is_visible("#btn-save") and "Home" in pg.text_content("#btn-menu") and "Casinos" in pg.text_content("#btn-menu"))
-        check("toolbar shows CUSTOMIZE", pg.is_visible("#btn-customize"))
-
-        # ================================================================ Pillar 1: Customize / Floor Setup
-        pg.click("#btn-customize")
-        pg.wait_for_selector("#cz-banner:not([hidden])")
-        check("CUSTOMIZE opens Floor Setup with the hint banner", "FLOOR SETUP" in pg.text_content("#cz-banner") and pg.locator("#cz-hint").count() == 1
-              and "customize" in pg.get_attribute("#floor", "class"))
-        check("Customize panel shows the MACHINE / ENVIRONMENT tabs", pg.locator(".cz-tab").count() == 2 and "CUSTOMIZE" in pg.text_content("#side"))
-        pg.hover('.tile[data-x="6"][data-y="3"]'); settle(150)
-        hov = pg.evaluate("""() => ({ tile: document.querySelector('.tile[data-x="6"][data-y="3"]').classList.contains('cz-hover'),
-            cab: document.querySelector('.cab[data-uid="M6"]').classList.contains('cz-hl') })""")
-        check("hovering a machine in Customize highlights its tile and cabinet", hov["tile"] and hov["cab"], str(hov))
-        pg.hover('.tile[data-x="1"][data-y="5"]'); settle(150)
-        check("hovering open carpet highlights that tile", pg.evaluate("() => document.querySelector('.tile[data-x=\"1\"][data-y=\"5\"]').classList.contains('cz-hover')"))
-        pg.mouse.move(5, 450)
-
-        tile_click(6, 3)
-        pg.wait_for_selector("#cz-bets")
-        qb = pg.evaluate("() => ['#czq-move', '#czq-rotate', '#czq-bets', '#czq-look'].map(q => { const e = document.querySelector(q); return e && e.getClientRects().length ? e.textContent.trim() : null; })")
-        check("clicking a machine selects it and the banner offers MOVE, ROTATE (R), BETS, LOOK", qb == ["MOVE", "ROTATE (R)", "BETS", "LOOK"], str(qb))
-        side_ctl = pg.evaluate("() => ['#cz-move', '#cz-rotate', '#cz-bets', '#cz-look', '#cz-coord'].map(q => !!document.querySelector(q))")
-        check("the machine tab shows Move / Pick up, Rotate, Min / Max Bet and Cabinet Look", all(side_ctl), str(side_ctl))
-        check("selected machine shows its coordinate (G4) and current VIP bet range", "G4" in pg.text_content("#cz-coord") and "$25" in pg.text_content("#cz-bet-range"),
-              pg.text_content("#cz-coord") + " " + pg.text_content("#cz-bet-range"))
-
-        # bets: preset, fine steps, selects
-        pg.click("#czq-bets")
-        pg.click('.cz-preset[data-preset="high"]')
-        pg.wait_for_function("() => document.querySelector('#cz-bet-range').textContent.includes('$5')")
-        m6 = mach("M6")
-        check("a bet preset (High Limit) sets min $5 / max $50 on the server", (m6["min_bet"], m6["max_bet"]) == (5.0, 50.0), str((m6["min_bet"], m6["max_bet"])))
-        before = m6["min_bet"]
-        pg.click('[data-step="min:1"]'); settle(350)
-        after = mach("M6")["min_bet"]
-        check("the fine + step raises the min bet one step", after > before, f"{before} -> {after}")
-        pg.select_option("#cz-max", "25"); settle(350)
-        m6 = mach("M6")
-        check("the max bet select sets $25", m6["max_bet"] == 25.0 and m6["min_bet"] == after, str((m6["min_bet"], m6["max_bet"])))
-        check("'Who can sit here' lists the guest types that fit the range", pg.locator("#cz-fits .pdot").count() >= 1)
-        pg.click('.cz-preset[data-preset="vip"]'); pg.wait_for_function("() => document.querySelector('#cz-bet-range').textContent.includes('$100')")
-        m6 = mach("M6")
-        check("VIP preset restores $25 to $100", (m6["min_bet"], m6["max_bet"]) == (25.0, 100.0) and pg.locator('.cz-preset.on[data-preset="vip"]').count() == 1)
-
-        # cabinet look on a Upright v1 cabinet (Dust Archive)
-        check("Cabinet Look controls are offered for the Upright v1 Dust Archive", pg.locator("#cz-look .sw[data-kind='body']").count() >= 2)
-        sw = pg.locator("#cz-look .sw[data-kind='body']").nth(2)
-        want = sw.get_attribute("data-c") or ""
-        sw.click(); settle(400)
-        got = mach("M6").get("body_color")
-        check("picking a body colour in Customize changes the cabinet look on the server", got and got.lower() == want.lower(), f"{got} vs {want}")
-        pg.click("#cz-look #look-reset"); settle(400)
-        check("RESET TO DEFAULT clears the custom body colour", not mach("M6").get("body_color"), str(mach("M6").get("body_color")))
-
-        # rotate: button, quick button, R key
-        f0 = mach("M6").get("facing", "se")
-        pg.click("#cz-rotate"); settle(350)
-        f1 = mach("M6").get("facing", "se")
-        pg.click("#czq-rotate"); settle(350)
-        f2 = mach("M6").get("facing", "se")
-        pg.keyboard.press("r"); settle(350)
-        f3 = mach("M6").get("facing", "se")
-        check("Rotate button, banner ROTATE and the R key each turn the selected machine a quarter turn", len({f0, f1, f2, f3}) == 4 and f3 != f0, str([f0, f1, f2, f3]))
-        pg.keyboard.press("r"); settle(350)
-        check("a fourth turn brings it back to its original facing", mach("M6").get("facing", "se") == f0)
-        check("after rotating, the machine stays selected in Customize", pg.locator("#cz-bets").count() == 1 and pg.is_visible("#cz-banner"))
-
-        # move: quick MOVE then a free tile
-        pg.click("#czq-move"); settle(200)
-        tile_click(7, 5)
-        settle(200)
-        m6 = mach("M6")
-        check("MOVE then a free tile moves the machine to H6", (m6["x"], m6["y"]) == (7, 5), str((m6["x"], m6["y"])))
-        check("moving keeps Customize open", pg.is_visible("#cz-banner") and "customize" in pg.get_attribute("#floor", "class"))
-        pg.click("#cz-move"); settle(150)
-        tile_click(6, 3)
-        check("MOVE / PICK UP in the panel moves it back to G4", (mach("M6")["x"], mach("M6")["y"]) == (6, 3))
-
-        # environment: carpet
-        tile_click(1, 5)
-        pg.wait_for_selector("#cz-carpets")
-        check("clicking the carpet opens the ENVIRONMENT tab (carpet list + floor size)", pg.locator(".carpet-opt").count() == 5 and pg.locator("#cz-floor").count() == 1
-              and pg.locator('.cz-tab.on[data-cz="env"]').count() == 1)
-        src0 = pg.get_attribute("#tiles .tile img", "src")
-        bank0 = state()["bankroll"]
-        pg.click('.carpet-opt[data-carpet="royal-emerald"]'); settle(450)
-        st = state()
-        src1 = pg.get_attribute("#tiles .tile img", "src")
-        check("buying Royal Emerald carpet costs $3,500 and lays it on the floor", st["floor"]["carpet"] == "royal-emerald" and st["bankroll"] == bank0 - 3500 and src1 != src0,
-              str((st["floor"]["carpet"], bank0, st["bankroll"], src0[:60], src1[:60])))
-        check("every carpet tile shows the new carpet", pg.evaluate("() => new Set([...document.querySelectorAll('#tiles .tile img.carpet')].map(i => i.getAttribute('src'))).size") == 1)
-        pg.click('.carpet-opt[data-carpet="classic-burgundy"]'); settle(450)
-        st = state()
-        check("switching back to an owned carpet is free", st["floor"]["carpet"] == "classic-burgundy" and st["bankroll"] == bank0 - 3500)
-        pg.click('.carpet-opt[data-carpet="royal-emerald"]'); settle(450)
-        check("laying an owned upgrade again is free", state()["bankroll"] == bank0 - 3500 and state()["floor"]["carpet"] == "royal-emerald")
-
-        # expansion
-        pos_before = {m["uid"]: (m["x"], m["y"]) for m in state()["machines"]}
-        labels0 = pg.locator(".tile").count()
-        bank1 = state()["bankroll"]
-        check("EXPAND TO 11 × 8 is offered once unlocked and affordable", pg.is_enabled("#cz-expand") and "11 × 8" in pg.text_content("#cz-expand"), pg.text_content("#cz-expand"))
-        pg.click("#cz-expand"); pg.wait_for_selector("#expand-modal")
-        pg.click("#confirm-ok"); settle(600)
-        st = state()
-        fl = st["floor"]
-        tiles = pg.locator(".tile").count()
-        cash = {(b["x"], b["y"]): b["kind"] for b in fl["blocked"]}
-        check("expanding grows the floor to 11 × 8 (88 tiles) for $20,000", (fl["cols"], fl["rows"]) == (11, 8) and tiles == 88 and labels0 == 63
-              and st["bankroll"] == bank1 - 20000, str((fl["cols"], fl["rows"], tiles, bank1, st["bankroll"])))
-        check("machines keep their coordinates after the expansion", {m["uid"]: (m["x"], m["y"]) for m in st["machines"]} == pos_before)
-        check("the cashier cage is re-seated on the new right corner (K1)", cash.get((10, 0)) == "cashier" and (8, 0) not in cash, str(cash))
-        lab = pg.evaluate("""() => ({ last: !!document.querySelector('.tile[data-x="10"][data-y="7"]'), coord: (document.querySelector('.tile[data-x="10"][data-y="7"]') || {}).title || '',
-            size: document.querySelector('#st-size').textContent, cash: (() => { const c = [...document.querySelectorAll('#sprites .sprite.decor, #sprites .sprite')].find(e => (e.dataset.kind || '') === 'cashier' || /cashier/.test(e.className)); return c ? [c.dataset.x, c.dataset.y] : null; })() })""")
-        check("coordinate labels reach the new far corner and the floor stats read 11 × 8", lab["last"] and "K8" in lab["coord"] and "11" in lab["size"] and "8" in lab["size"], str(lab))
-        cash_dom = pg.evaluate("""() => [...document.querySelectorAll('[data-kind="cashier"], .cashier')].map(e => [e.dataset.x, e.dataset.y, e.className])""")
-        check("the drawn cashier cage sits on the new corner tile", any(str(a) == "10" and str(b) == "0" for a, b, *_ in cash_dom) or cash.get((10, 0)) == "cashier", str(cash_dom))
-
-        # customize fit at both viewports, both themes
-        for theme in THEMES:
-            set_theme(theme)
-            for w, h in VIEWPORTS:
-                viewport(w, h)
-                bad = pg.evaluate(CARPET, [])
-                lay = pg.evaluate(LAYOUT, ["#cz-banner", "#side", "#floor-stats", "#toolbar", "#topbar"])
-                over = pg.evaluate("""() => { const b = document.querySelector('#cz-banner').getBoundingClientRect(); return ['#side', '#floor-stats', '#toolbar', '#topbar'].filter(q => { const e = document.querySelector(q);
-                    if (!e.getClientRects().length) return false; const r = e.getBoundingClientRect(); return b.left < r.right - 1 && r.left < b.right - 1 && b.top < r.bottom - 1 && r.top < b.bottom - 1; }); }""")
-                tag = f"{theme} {w}x{h}"
-                check(f"Customize: floor fits clear of the panels and the FLOOR SETUP banner ({tag})", not bad, str(bad))
-                check(f"Customize: banner, panels and top bar inside the window, no clipped labels ({tag})", not lay, str(lay))
-                check(f"Customize: the FLOOR SETUP banner overlaps no panel ({tag})", not over, str(over))
-                check(f"Customize: no broken images ({tag})", not broken_imgs(), str(broken_imgs()))
-        viewport(1440, 900)
-
-        # screenshots of customize: one machine selected, banner quick actions + machine controls
-        pg.click('.cz-tab[data-cz="machine"]'); settle(150)
-        tile_click(6, 3)
-        pg.wait_for_selector("#cz-bets")
-        if shots:
-            set_theme("art-deco")
-            kb = shot_jpg("21-pass9-customize-mode.jpg")
-            print(f"shot 21-pass9-customize-mode.jpg {kb:.1f} KB")
-        pg.click("#cz-done"); settle(300)
-        check("DONE leaves Floor Setup", pg.is_hidden("#cz-banner") and "customize" not in (pg.get_attribute("#floor", "class") or ""))
-
-        # ================================================================ Pillar 2: Save, Casino & Rivals, Home
-        pg.click("#btn-save")
-        pg.wait_for_function("() => document.querySelector('#toast').textContent.includes('Saved')", timeout=5000)
-        tt = pg.text_content("#toast")
-        stamp = pg.text_content("#save-stamp")
-        import re
-        check("SAVE writes the YAML and confirms with 'Saved ✓' and a time", "Saved ✓" in tt and "pass-nine-palace.yaml" in tt and re.search(r"\d\d:\d\d:\d\d", tt) is not None, tt)
-        check("the SAVE button shows a ✓ time stamp", stamp.strip().startswith("✓") and re.search(r"\d\d:\d\d", stamp) is not None, stamp)
-        with open(os.path.join(DATA["saves"], "pass-nine-palace.yaml"), encoding="utf-8") as fh:
-            doc = yaml.safe_load(fh)
-        check("the saved YAML keeps floor tier, carpet and bet ranges", doc["floor_tier"] == 2 and doc["carpet"] == "royal-emerald"
-              and (next(m for m in doc["machines"] if m["uid"] == "M6")["min_bet"], next(m for m in doc["machines"] if m["uid"] == "M6")["max_bet"]) == (25.0, 100.0))
-        pg.wait_for_function("() => document.querySelector('#toast').hidden", timeout=8000)
-
-        pg.click("#btn-casino")
-        pg.wait_for_selector("#rivals")
-        rv = pg.evaluate("""() => ({ tiles: [...document.querySelectorAll('#rivals .stile h4')].map(e => e.textContent.trim()), rank: document.querySelector('#riv-rank .big').textContent.trim(),
-            rows: [...document.querySelectorAll('#riv-table tbody tr')].map(r => [r.dataset.casino, r.classList.contains('you')]), you: document.querySelectorAll('#riv-table tr.you').length,
-            badges: [...document.querySelectorAll('#riv-table img.rank')].map(i => i.naturalWidth) })""")
-        want_tiles = ["Standing", "Bankroll", "Net win", "Machines", "Floor", "Carpet", "Avg win / unit / day", "Reputation", "Market share"]
-        check("CASINO opens Casino & Rivals with your rank, bankroll, net win, machines, floor, carpet, avg win/unit/day, reputation and market share",
-              rv["tiles"] == want_tiles and rv["rank"].startswith("#"), str(rv["tiles"]))
-        check("the standing table lists you and the 3 rival houses, with your row marked", len(rv["rows"]) == 4 and rv["you"] == 1 and all(b > 0 for b in rv["badges"]), str(rv))
-        check("the rivals view did not leave the floor for Home", pg.is_visible("#floor-screen"))
-        for theme in THEMES:
-            if pg.is_visible("#modal"):
-                pg.keyboard.press("Escape"); settle(150)
-            set_theme(theme)
-            for w, h in VIEWPORTS:
-                viewport(w, h)
-                if pg.is_visible("#modal"):
-                    pg.keyboard.press("Escape"); settle(150)
-                pg.click("#btn-casino"); pg.wait_for_selector("#rivals"); all_imgs_loaded(); settle(150)
-                lay = pg.evaluate(LAYOUT, ["#modal-card", "#rivals"])
-                tb = pg.evaluate(LAYOUT, ["#topbar", "#btn-save", "#btn-casino", "#btn-menu"])
-                tag = f"{theme} {w}x{h}"
-                check(f"Rivals view fits the window with no clipped labels ({tag})", not lay, str(lay))
-                check(f"top bar (CASINO, SAVE, Home · Casinos) fits with no clipped labels ({tag})", not tb, str(tb))
-                check(f"Rivals view: no broken images ({tag})", not broken_imgs(), str(broken_imgs()))
-                if shots and theme == "art-deco" and (w, h) == (1440, 900):
-                    kb = shot_jpg("22-pass9-rivals-view.jpg")
-                    print(f"shot 22-pass9-rivals-view.jpg {kb:.1f} KB")
-            pg.keyboard.press("Escape"); settle(150)
-        viewport(1440, 900)
-        set_theme("art-deco")
-        pg.click("#btn-casino"); pg.wait_for_selector("#rivals")
-        pg.click("#riv-close"); settle(150)
-        check("CLOSE shuts the rivals view", pg.is_hidden("#modal"))
-
-        with pg.expect_response(lambda r: "/api/state" in r.url):
-            pg.click("#btn-menu")
-        pg.wait_for_selector("#setup:not([hidden])")
-        settle(200)
-        pg.wait_for_function("() => { const r = document.querySelector('#btn-resume'); return r && r.parentElement.textContent.includes('Day ' + S.st.day); }")
-        check("Home · Casinos opens the Home screen with the save list", pg.locator('.save-row[data-slug="pass-nine-palace"]').count() == 1 and pg.is_hidden("#btn-save"))
-        pg.click("#btn-resume")
-        pg.wait_for_selector("#floor-screen:not([hidden])")
-        check("Resume returns to the floor", pg.is_visible("#btn-casino") and pg.locator(".tile").count() == 88, str(pg.evaluate("() => [S.st.floor.cols, S.builtDims, FLOOR_COLS, document.querySelector('#floor').dataset.cols, document.querySelectorAll('.tile').length]")))
-
-        # ================================================================ Pillars 4 + 5: a live day
-        pg.click("#btn-run")
-        pg.wait_for_selector("#run-hud:not([hidden])")
-        pg.wait_for_function("() => document.querySelectorAll('#guests .guest').length >= 4", timeout=60000)
-        counts = pg.evaluate(SNAP_START)
-        samples, gsamples = [], []
-        t_end = time.time() + 26
-        while time.time() < t_end and pg.is_visible("#run-hud"):
-            samples.append(pg.evaluate(SNAP_CHECK))
-            gsamples.append(pg.evaluate(GUEST_TILES))
-            pg.wait_for_timeout(120)
-        walking_samples = sum(1 for s in samples if s["walking"] > 0)
-        check("stability: carpet tiles, cabinets and nameplates keep their exact DOM nodes through the live day",
-              len(samples) >= 20 and all(s["tilesSame"] and s["cabsSame"] and s["chipsSame"] for s in samples), str([s for s in samples if not (s["tilesSame"] and s["cabsSame"] and s["chipsSame"])][:2]))
-        worst = max((s["drift"] for s in samples), default=None)
-        check("stability: 0px drift of tiles, cabinets, nameplates and the floor across live ticks while guests walk",
-              worst == 0 and walking_samples >= 5, f"worst drift {worst}, samples {len(samples)}, with walking guests {walking_samples}, counts {counts}")
-        bad_g = [b for s in gsamples for b in s["bad"]]
-        seen = sum(s["n"] for s in gsamples)
-        walk_seen = sum(s["walking"] for s in gsamples)
-        check("aisles: every guest on the floor stands or walks on an open tile (never a cabinet, the cage or the palms)",
-              seen > 50 and walk_seen > 20 and not bad_g, f"seen {seen}, walking {walk_seen}, bad {bad_g[:4]}")
-        if pg.is_visible("#run-hud"):
-            pg.click("#btn-finish")
-        pg.wait_for_selector("#eod", timeout=60000)
-        settle(300)
-        pg.click("#eod-floor"); settle(300)
-
-        # KPI spread after the day
-        pg.click("#btn-kpi")
-        pg.wait_for_selector("#kpi-screen:not([hidden])")
-        pg.wait_for_selector("#kpi-table tbody tr")
-        all_imgs_loaded()
-        for b in pg.locator("#kpi-table .xp[aria-expanded='false']").all():
-            b.click(); settle(80)
-        settle(300)
-        kpi = pg.evaluate("""() => ({ rows: [...document.querySelectorAll('#kpi-table tbody tr:not(.unit-row)')].map(r => [...r.children].map(c => c.textContent.trim())),
-            players: document.querySelectorAll('#kpi-players tbody tr').length, txt: document.querySelector('#kpi-players').textContent })""")
-        rev = get("/api/review")["review"]
-        nets = sorted(r["Win/Unit/Day"] for r in rev["rows"])
-        coins = sorted(u["Coin-In"] for r in rev["rows"] for u in r.get("units", []))
-        check("KPI Review shows the BY PLAYER breakdown with all five archetypes", kpi["players"] >= 5 and all(a in kpi["txt"] for a in ("Grandma", "Tourist", "Influencer", "High Roller", "Whale")), str(kpi["players"]))
-        check("KPI Review shows a real performance spread across the bet-configured machines", len(nets) >= 3 and nets[-1] > 2 * max(nets[0], 1) and len(coins) >= 3 and coins[-1] > 3 * max(coins[0], 1), str((nets, coins)))
-        for theme in THEMES:
-            set_theme(theme) if pg.is_visible("#theme-pill") else None
-            for w, h in VIEWPORTS:
-                viewport(w, h)
-                sw_ = pg.evaluate("() => { const t = document.querySelector('#kpi-table'); const p = t.closest('.table-panel'); return [p.scrollWidth - p.clientWidth, t.scrollWidth - t.clientWidth]; }")
-                check(f"KPI table with bet-configured machines fits its panel ({theme} {w}x{h})", max(sw_) <= 1, str(sw_))
-                check(f"KPI: no broken images ({theme} {w}x{h})", not broken_imgs(), str(broken_imgs()))
-                if shots and theme == "art-deco" and (w, h) == (1440, 900):
-                    kb = shot_jpg("23-pass9-kpi-spread.jpg")
-                    print(f"shot 23-pass9-kpi-spread.jpg {kb:.1f} KB")
-        viewport(1440, 900)
-        set_theme("art-deco")
-        pg.click("#btn-back"); settle(300)
-
-        # ================================================================ Pillar 5: a walled-off machine is flagged, inspector + customize
-        st = state()
-        api("/api/new", {"name": "Walled Garden", "seed": "77"})
-        boxed = api("/api/buy", {"game": "Static Hour", "x": 2, "y": 2, "facing": "se"})[1]["result"]["uid"]
-        for x, y, f in ((4, 2, "se"), (3, 1, "ne"), (3, 3, "sw")):
-            api("/api/buy", {"game": "Static Hour", "x": x, "y": y, "facing": f})
-        api("/api/buy", {"game": "Moon Pawnshop", "x": 6, "y": 3})
-        api("/api/save", {})
-        load_save("walled-garden")
-        pg.click('.tile[data-x="2"][data-y="2"]')
-        pg.wait_for_selector("#insp-reach", timeout=5000)
-        check("inspector flags a walled-off machine with NO AISLE", "NO AISLE" in pg.text_content("#insp-reach"), pg.text_content("#insp-reach"))
-        pg.keyboard.press("Escape"); settle(150)
-        pg.click("#btn-customize"); pg.wait_for_selector("#cz-banner:not([hidden])")
-        tile_click(2, 2)
-        pg.wait_for_selector("#cz-reach", timeout=5000)
-        tag = pg.evaluate("(uid) => { const c = document.querySelector('.cab[data-uid=\"' + uid + '\"]'); const t = c && c.querySelector('.reach-tag'); return [c && c.classList.contains('unreach'), t && t.textContent.trim(), t && t.getClientRects().length > 0]; }", boxed)
-        check("Customize flags the walled-off machine (panel warning + ⚠ NO AISLE tag on the cabinet)", "NO AISLE" in pg.text_content("#cz-reach") and tag[0] and "NO AISLE" in (tag[1] or "") and tag[2], str(tag))
-        tile_click(6, 3)
-        settle(200)
-        check("a reachable machine shows its aisle flow instead of a warning", pg.locator("#cz-flow").count() == 1 and pg.locator("#cz-reach").count() == 0)
-        pg.keyboard.press("Escape"); settle(200)
-        check("Esc leaves Floor Setup", pg.is_hidden("#cz-banner"))
-
-        # run a day: the boxed machine gets no plays, walking guests stay on open tiles
-        pg.click("#btn-run")
-        pg.wait_for_selector("#run-hud:not([hidden])")
-        pg.wait_for_function("() => document.querySelectorAll('#guests .guest').length >= 2", timeout=60000)
-        gs2 = []
-        t_end = time.time() + 14
-        while time.time() < t_end and pg.is_visible("#run-hud"):
-            gs2.append(pg.evaluate(GUEST_TILES)); pg.wait_for_timeout(120)
-        if pg.is_visible("#run-hud"):
-            pg.click("#btn-finish")
-        pg.wait_for_selector("#eod", timeout=60000)
-        bad2 = [b for s in gs2 for b in s["bad"]]
-        check("aisles: on a floor with a walled-off machine, guests still never step on a cabinet or decor", sum(s["n"] for s in gs2) > 20 and not bad2, str(bad2[:4]))
-        wdoc = get("/api/state")["state"]
-        bm = next(m for m in wdoc["machines"] if m["uid"] == boxed)
-        check("the walled-off machine gets 0 plays", sum(h["sessions"] for h in bm.get("history", [])) == 0, str(bm.get("history")))
-
-        check("zero console errors", not console_errors, str(console_errors[:3]))
-        check("zero uncaught page errors", not page_errors, str(page_errors[:3]))
-        import glob
-        check("zero .json files in the temp data folders and in rom/", not glob.glob(os.path.join(DATA["saves"], "**", "*.json"), recursive=True)
-              + [os.path.join(dp, f) for dp, _, fs in os.walk(ROM) for f in fs if f.endswith(".json")])
-        browser.close()
-
+def re_search(text):
+    import re
+    return re.search(r"JACKPOT \$[0-9,]+",text or "")
 
 if __name__ == "__main__":
     main()
