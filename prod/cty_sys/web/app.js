@@ -370,6 +370,23 @@ function bankRefund(b) {
 function bankUpkeep(b) {
   return bankMachines(b).reduce((sum, m) => sum + S.cat[m.game].daily_upkeep, 0);
 }
+function bankBetsVary(m) {
+  const b = bankOfMachine(m);
+  if (!b) return false;
+  const ms = bankMachines(b);
+  return ms.some((x) => x.min_bet !== ms[0].min_bet || x.max_bet !== ms[0].max_bet);
+}
+function bankSettingsHtml(ms) {
+  const rows = new Map();
+  for (const x of ms) {
+    const key = JSON.stringify([x.game, x.rtp, x.min_bet, x.max_bet]);
+    if (!rows.has(key)) rows.set(key, { x, count: 0 });
+    rows.get(key).count++;
+  }
+  return '<div class="bank-settings muted" style="margin-top:8px;font-size:11px;line-height:1.5">'
+    + [...rows.values()].map(({ x, count }) => '<div><b>' + esc(x.game) + (count > 1 ? ' ×' + count : '') + '</b> · RTP ' + esc(pct(x.rtp, 1)) + ' · ' + esc(betRange(x)) + '</div>').join("")
+    + '<div style="margin-top:4px">Changing a setting applies it to the whole bank.</div></div>';
+}
 function bankOfMachine(m) {
   if (!m || !m.bank_id) return null;
   return (S.st.banks || []).find((b) => b.id === m.bank_id) || null;
@@ -606,11 +623,43 @@ function fitFloor() {
   if (statsEl && !statsEl.hidden) {
     statsRight = Math.max(0, statsEl.getBoundingClientRect().right - w.getBoundingClientRect().left);
   }
-  const leftPad = inEdit ? 24 : (statsRight ? Math.round(statsRight + 4) : 56);
+  let leftPad = inEdit ? 24 : (statsRight ? Math.round(statsRight + 4) : 56);
   const editSide = inEdit ? $('#side') : null;
-  const rightPad = inEdit ? Math.max(388, editSide ? (parseFloat(getComputedStyle(editSide).width) || 0) + 10 : 0) : 56;
-  const topPad = 94;
-  const botPad = inEdit ? 12 : 78;
+  let rightPad = inEdit ? Math.max(388, editSide ? (parseFloat(getComputedStyle(editSide).width) || 0) + 10 : 0) : 56;
+  let topPad = 94;
+  let botPad = inEdit ? 12 : 78;
+  if (!inEdit && window.innerWidth <= 1050) {
+    const wrap = w.getBoundingClientRect();
+    const rect = (el) => {
+      if (!el || el.hidden) return null;
+      const r = el.getBoundingClientRect();
+      return r.width && r.height ? r : null;
+    };
+    const hud = rect($("#run-hud")), build = rect($("#btn-play-buy")), zoom = rect($("#zoom-pan"));
+    const upperRight = [rect($("#play-right-icons")), rect($("#play-left-stats"))];
+    const topbar = rect($("#topbar"));
+    if (window.innerWidth <= 700 && topbar) topPad = Math.min(topPad, Math.ceil(topbar.bottom - wrap.top + 10));
+    botPad = hud ? Math.max(botPad, Math.ceil(wrap.bottom - hud.top + 12)) : (window.innerWidth <= 700 ? 112 : 78);
+    const lefts = [leftPad], rights = [rightPad], bottoms = [botPad];
+    if (build) { lefts.push(Math.max(leftPad, Math.ceil(build.right - wrap.left + 8))); bottoms.push(Math.max(botPad, Math.ceil(wrap.bottom - build.top + 8))); }
+    const rightIcons = rect($("#play-right-icons"));
+    if (rightIcons && window.innerWidth <= 700) rights.push(Math.max(rightPad, Math.ceil(wrap.right - rightIcons.left + 8)));
+    if (zoom) { rights.push(Math.max(rightPad, Math.ceil(wrap.right - zoom.left + 8))); bottoms.push(Math.max(botPad, Math.ceil(wrap.bottom - zoom.top + 8))); }
+    let best = null;
+    for (const l of lefts) for (const r of rights) for (const b of bottoms) {
+      const aw = W - l - r, ah = H - topPad - b;
+      if (aw <= 0 || ah <= 0) continue;
+      const sc = Math.min(aw / STAGE_W, ah / STAGE_H, 1.38);
+      const x = wrap.left + l + (aw - STAGE_W * sc) / 2;
+      const y = wrap.top + topPad + (ah - STAGE_H * sc) / 2;
+      // The stage has small side and bottom margins around the actual carpet.
+      const floor = { left: x + SIDE_PAD * sc * .5, right: x + (STAGE_W - SIDE_PAD * .5) * sc, top: y, bottom: y + (STAGE_H - BOT_PAD * .5) * sc };
+      const hit = (o) => o && floor.left < o.right + 4 && floor.right > o.left - 4 && floor.top < o.bottom + 4 && floor.bottom > o.top - 4;
+      if (hit(build) || hit(zoom) || hit(hud) || (window.innerWidth <= 700 && upperRight.some(hit))) continue;
+      if (!best || sc > best.sc) best = { sc, l, r, b };
+    }
+    if (best) { leftPad = best.l; rightPad = best.r; botPad = best.b; }
+  }
   const availW = Math.max(200, W - leftPad - rightPad);
   const availH = Math.max(200, H - topPad - botPad);
   const baseScale = Math.min(availW / STAGE_W, availH / STAGE_H, 1.38);
@@ -623,6 +672,11 @@ function fitFloor() {
   if (fe.style.transform !== tf) fe.style.transform = tf;
 }
 window.addEventListener("resize", fitFloor);
+if (window.ResizeObserver && $("#run-hud")) {
+  new ResizeObserver(() => {
+    if (window.innerWidth <= 1050) fitFloor();
+  }).observe($("#run-hud"));
+}
 
 /* ------------------------------------------------------------- side panel */
 function catMeta(g) { return `${g.reels} reels · ${g.mechanics.join(", ")} · ${g.vol}`; }
@@ -1880,7 +1934,7 @@ function renderCzBanner() {
   const st = S.st;
   const m = S.czSel && st.machines.find((x) => x.uid === S.czSel && !x.stored);
   const mid = m
-    ? '<div class="cz-b-sel"><span class="cz-b-name">' + esc(bankOfMachine(m) && bankGames(bankOfMachine(m)).length > 1 ? "Mixed bank" : unitName(m.game, m)) + ' · ' + betRange(m) + '</span><span class="cz-qbar" id="cz-qbar">'
+    ? '<div class="cz-b-sel"><span class="cz-b-name">' + esc(bankOfMachine(m) && bankGames(bankOfMachine(m)).length > 1 ? "Mixed bank" : unitName(m.game, m)) + ' · ' + (bankBetsVary(m) ? 'bets vary' : betRange(m)) + '</span><span class="cz-qbar" id="cz-qbar">'
       + '<button type="button" class="btn sec small" id="czq-move">MOVE</button>'
       + '<button type="button" class="btn sec small" id="czq-bets">BETS</button>'
       + '<button type="button" class="btn sec small" id="czq-look">LOOK</button></span></div>'
@@ -2106,18 +2160,23 @@ function renderCustomize(side) {
       + (selBank && bankGames(selBank).length > 1 ? '<div class="muted" style="font-size:11px">' + esc(bankGames(selBank).join(", ")) + '</div>' : '')
       + '<div class="muted" style="font-size:11px">Upkeep ' + money(selBank ? bankUpkeep(selBank) : g.daily_upkeep) + '/day · ' + g.vol + ' vol</div>'
       + '</div></div>';
+    const settings = selBank ? bankMachines(selBank) : [m];
+    const rtpVaries = settings.some((x) => x.rtp !== settings[0].rtp);
+    const betsVary = settings.some((x) => x.min_bet !== settings[0].min_bet || x.max_bet !== settings[0].max_bet);
     // RTP controls (whole bank)
-    html += '<div class="cz-card"><div class="cz-row"><b>RTP (whole bank)</b><span class="num">' + pct(m.rtp, 1) + '</span></div>'
+    html += '<div class="cz-card"><div class="cz-row"><b>RTP (whole bank)</b><span class="num">' + (rtpVaries ? 'Varies' : pct(m.rtp, 1)) + '</span></div>'
       + '<div class="rtp-row" style="margin-top:6px;display:flex;gap:6px">'
       + '<button type="button" id="rtp-down" class="btn sec small">− 0.5%</button>'
       + '<button type="button" id="rtp-up" class="btn sec small">+ 0.5%</button>'
       + '<button type="button" id="btn-unit-kpi" class="btn sec small" style="margin-left:auto">Unit KPI</button>'
-      + '</div></div>';
+      + '</div>'
+      + ((rtpVaries || betsVary) ? bankSettingsHtml(settings) : '')
+      + '</div>';
     // Bet presets (whole bank)
-    html += '<div id="cz-bets" class="cz-card" style="margin-top:8px"><div class="cz-row"><b>Bet range</b><span class="num">' + betRange(m) + '</span></div>'
+    html += '<div id="cz-bets" class="cz-card" style="margin-top:8px"><div class="cz-row"><b>Bet range</b><span class="num">' + (betsVary ? 'Varies' : betRange(m)) + '</span></div>'
       + '<div class="preset-row" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">'
-      + st.floor.bet_presets.map((pr) => '<button type="button" class="btn sec small preset-btn' + (m.min_bet === pr.min_bet && m.max_bet === pr.max_bet ? ' on' : '') + '" data-preset="' + pr.id + '">' + esc(pr.name) + '</button>').join("")
-      + '</div><div class="muted" style="font-size:10.5px;margin-top:6px">Fits: ' + esc(whoFits(m)) + '</div></div>';
+      + st.floor.bet_presets.map((pr) => '<button type="button" class="btn sec small preset-btn' + (!betsVary && m.min_bet === pr.min_bet && m.max_bet === pr.max_bet ? ' on' : '') + '" data-preset="' + pr.id + '">' + esc(pr.name) + '</button>').join("")
+      + '</div><div class="muted" style="font-size:10.5px;margin-top:6px">Fits: ' + esc(betsVary ? 'varies by machine' : whoFits(m)) + '</div></div>';
     // 6 Trope Cabinet selector (front-facing only!)
     html += '<div id="cz-look" class="cz-card" style="margin-top:8px"><b>Cabinet trope</b><div class="bank-trope-row">'
       + Object.entries(window.CT_ASSETS.cabinets).map(([tk, tv]) =>

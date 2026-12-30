@@ -199,10 +199,18 @@ class Handler(BaseHTTPRequestHandler):
                     m = g.set_bank_config(b.get("bank_id"), b.get("rtp"), b.get("min_bet"), b.get("max_bet"), b.get("preset"), b.get("trope"))
                 elif p == "/api/migrate-banks":
                     m = g.migrate_to_banks()
-                elif p == "/api/store":
-                    m = g.store(b.get("uid"))
-                elif p == "/api/sell":
-                    m = {"refund": g.sell(b.get("uid"))}
+                elif p in ("/api/store", "/api/sell"):
+                    uid = b.get("uid")
+                    machine = g.machine(uid)
+                    in_bank = machine.get("bank_id") or any(uid in bank.get("uids", []) for bank in g.state.get("banks", []))
+                    if in_bank:
+                        action = "stored" if p == "/api/store" else "sold"
+                        whole = "Store" if p == "/api/store" else "Sell"
+                        raise engine.ActionError(f"{uid} belongs to a bank and cannot be {action} separately. {whole} the whole bank instead.")
+                    if p == "/api/store":
+                        m = g.store(uid)
+                    else:
+                        m = {"refund": g.sell(uid)}
                 elif p == "/api/machine-look":
                     m = g.set_look(b.get("uid"), {k: v for k, v in b.items() if k != "uid"})
                 elif p in ("/api/machine-bet", "/api/machine-config"):

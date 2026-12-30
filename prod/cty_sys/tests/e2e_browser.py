@@ -350,6 +350,21 @@ def run(base):
             pg.keyboard.press("r");pg.wait_for_timeout(100)
             check("R leaves every cabinet facing front",all(m["facing"]=="sw" for m in g.state()["machines"]))
             g.done()
+            for w, h in ((800, 600), (640, 480)):
+                pg.set_viewport_size({"width": w, "height": h})
+                pg.wait_for_timeout(250)
+                layout = pg.evaluate("""() => {
+                  const rect = s => document.querySelector(s).getBoundingClientRect();
+                  const tiles = [...document.querySelectorAll('#tiles .tile')].map(e => e.getBoundingClientRect());
+                  const hits = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+                  const covered = ['#run-hud','#btn-play-buy','#zoom-pan'].filter(s => tiles.some(t => hits(t, rect(s))));
+                  const top = [...document.querySelectorAll('#topbar .pill-stat, #topbar button')].filter(e => !e.hidden && e.getBoundingClientRect().width).map(e => e.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
+                  const topOverlap = top.some((r,i) => r.left < 0 || r.right > innerWidth || (i > 0 && top[i-1].right > r.left + .5));
+                  return {covered, topOverlap, tiles: tiles.length};
+                }""")
+                check(f"{w}x{h} keeps the floor and top bar clear", layout["tiles"] > 0 and not layout["covered"] and not layout["topOverlap"], layout)
+            pg.set_viewport_size({"width": 1280, "height": 800})
+            pg.wait_for_timeout(150)
         finally:
             browser.close()
 

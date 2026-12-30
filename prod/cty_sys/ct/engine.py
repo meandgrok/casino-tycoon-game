@@ -4,6 +4,7 @@ The player is strictly the casino operator: they buy, place, move, store and sel
 cabinets and set RTP. Guests are simulated; nobody ever spins as the player.
 Every day is driven by Random(f"{seed}|day{n}") so runs are reproducible.
 """
+import copy
 import math
 import os
 import random
@@ -745,10 +746,23 @@ class Game:
         self.dirty = True
         return b
 
+    def _checked_bank_machines(self, b):
+        """Return every machine in a bank before a bank action changes anything."""
+        uids = b.get("uids")
+        if not isinstance(uids, list) or len(set(uids)) != len(uids):
+            raise ActionError(f"bank {b['id']} has an invalid machine list; reload the save to repair it")
+        machines = []
+        for uid in uids:
+            m = self.machine(uid)
+            if m.get("bank_id") not in (None, b["id"]):
+                raise ActionError(f"{uid} belongs to another bank")
+            machines.append(m)
+        return machines
+
     def store_bank(self, bank_id):
         b = self.bank(bank_id)
-        for uid in b["uids"]:
-            m = self.machine(uid)
+        machines = self._checked_bank_machines(b)
+        for m in machines:
             m["stored"], m["x"], m["y"], m["spot_id"] = True, None, None, None
         b["spot_id"] = None
         b["stored"] = True
@@ -757,12 +771,71 @@ class Game:
 
     def sell_bank(self, bank_id):
         b = self.bank(bank_id)
-        refund = 0
-        for uid in list(b["uids"]):
-            refund += self.sell(uid)
-        self.state["banks"] = [x for x in self.state["banks"] if x["id"] != bank_id]
+        machines = self._checked_bank_machines(b)
+        for m in machines:
+            if m.get("game") not in self.cat:
+                raise ActionError(f"unknown game {m.get('game')}")
+        snapshot = copy.deepcopy(self.state)
+        dirty = self.dirty
+        try:
+            refund = 0
+            for m in machines:
+                refund += self.sell(m["uid"])
+            self.state["banks"] = [x for x in self.state["banks"] if x["id"] != bank_id]
+        except Exception:
+            self.state.clear()
+            self.state.update(snapshot)
+            self.dirty = dirty
+            raise
         self.dirty = True
         return refund
+
+    def repair_bank_references(self):
+        """Drop references to machines that no longer exist, without refunds or removing any existing machine."""
+        banks = self.state.setdefault("banks", [])
+        existing = {m["uid"]: m for m in self.state.get("machines", [])}
+        repaired = []
+        kept = []
+        for b in banks:
+            uids = list(b.get("uids", []))
+            present = [u for u in uids if u in existing]
+            if present != uids:
+                repaired.append(b["id"])
+                b["uids"] = present
+                if not present:
+                    continue
+                if b.get("game") not in {existing[u]["game"] for u in present}:
+                    b["game"] = existing[present[0]]["game"]
+                    b["trope"] = existing[present[0]].get("trope") or TROPE_BY_GAME.get(b["game"], "fruit")
+            kept.append(b)
+        if repaired:
+            self.state["banks"] = kept
+            self.dirty = True
+        # Older versions allowed a single machine to be stored out of a floor bank.
+        for b in self.state["banks"]:
+            spot = BANK_SPOT_BY_ID.get(b.get("spot_id"))
+            sh = BANK_SHAPES.get(b.get("shape"))
+            for idx, uid in enumerate(b.get("uids", [])):
+                m = existing[uid]
+                if bool(m.get("stored")) == bool(b.get("stored")):
+                    continue
+                if b.get("stored"):
+                    m.update({"stored": True, "x": None, "y": None, "spot_id": None})
+                elif spot and sh:
+                    occ = self.occupied()
+                    tiles = [(spot["x"] + dx, spot["y"] + dy) for dx, dy in sh["offsets"]]
+                    preferred = [tiles[idx]] if idx < len(tiles) else []
+                    free = [t for t in preferred + tiles if t not in occ]
+                    if not free:
+                        continue
+                    x, y = free[0]
+                    m.update({"stored": False, "x": x, "y": y, "spot_id": spot["id"], "facing": "sw"})
+                else:
+                    continue
+                if b["id"] not in repaired:
+                    repaired.append(b["id"])
+                self.dirty = True
+        return repaired
 
     def set_bank_config(self, bank_id, rtp=None, min_bet=None, max_bet=None, preset=None, trope=None):
         b = self.bank(bank_id)
@@ -803,6 +876,7 @@ class Game:
     def migrate_to_banks(self):
         """Migrate legacy free-placed saves (v0.1.1 and earlier) into fixed-spot front-facing banks.
         Preserves every machine's uid, game, rtp, bets, and full daily history; overflow machines become stored banks."""
+        self.repair_bank_references()
         banks = self.state.setdefault("banks", [])
         self.state.setdefault("next_bank_id", len(banks) + 1)
         banked_uids = {uid for b in banks for uid in b.get("uids", [])}

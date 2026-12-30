@@ -1270,3 +1270,40 @@ html body.cty-landscape #stage#stage#stage#stage #side .sell-confirm > span { ma
   html body.cty-landscape #stage#stage#stage#stage #play-left-icons,
   html body.cty-landscape #stage#stage#stage#stage #zoom-pan { bottom: 112px !important; }
 }
+
+/* Narrow windows: keep the top bar controls in one non-overlapping row. */
+@media (max-width: 760px) {
+  html body.cty-landscape #stage#stage#stage#stage #topbar { gap: 6px !important; padding-left: 10px !important; padding-right: 10px !important; box-sizing: border-box !important; }
+  html body.cty-landscape #stage#stage#stage#stage #topbar .top-center { margin-left: auto !important; margin-right: auto !important; position: static !important; transform: none !important; left: auto !important; top: auto !important; flex: 0 1 auto; min-width: 0; gap: 5px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #topbar .top-right { flex: none; gap: 5px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #topbar .casino-btn { min-width: 0; flex: 0 1 auto; padding-left: 8px !important; padding-right: 8px !important; gap: 4px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #topbar .casino-name { min-width: 0; max-width: 85px; overflow: hidden; text-overflow: ellipsis; }
+  html body.cty-landscape #stage#stage#stage#stage #topbar .pill-stat { padding-left: 10px !important; padding-right: 10px !important; gap: 4px !important; white-space: nowrap; }
+  html body.cty-landscape #stage#stage#stage#stage #topbar #bankroll { font-size: 13px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #topbar :is(#btn-save, #btn-menu) { padding-left: 10px !important; padding-right: 10px !important; white-space: nowrap; }
+  html body.cty-landscape #stage#stage#stage#stage #topbar .pill-stat img { width: 13px !important; height: 13px !important; }
+}
+
+/* Smallest windows: Build and zoom share the bottom band with the play controls. */
+@media (max-width: 700px) {
+  html body.cty-landscape #stage#stage#stage#stage #run-hud {
+    left: calc(50% + 12px) !important; bottom: 12px !important;
+    width: calc(100% - 152px) !important; max-width: calc(100% - 152px) !important;
+    padding: 4px 18px !important; gap: 4px 8px !important;
+  }
+  html body.cty-landscape #stage#stage#stage#stage #run-hud::before { inset: -4px -8px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-counts { gap: 3px 6px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #play-left-icons { left: 8px !important; bottom: 16px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #play-left-icons #btn-play-buy.build-btn {
+    box-sizing: border-box !important; width: 72px !important; min-width: 72px !important;
+    height: auto !important; padding: 5px 4px !important; flex-direction: column !important; gap: 4px !important;
+  }
+  html body.cty-landscape #stage#stage#stage#stage #play-left-icons #btn-play-buy .b { width: 30px !important; height: 30px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #play-left-icons #btn-play-buy .cap { align-items: center !important; }
+  html body.cty-landscape #stage#stage#stage#stage #play-left-icons #btn-play-buy .cap b { font-size: 12px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #zoom-pan { right: 6px !important; bottom: 12px !important; gap: 2px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #zoom-pan button { width: 32px !important; height: 25px !important; min-height: 0 !important; }
+}
+@media (max-width: 700px) {
+  html body.cty-landscape #stage#stage#stage#stage #play-left-icons #btn-play-buy .cap small { display: none !important; }
+}
