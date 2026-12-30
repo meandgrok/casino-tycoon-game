@@ -200,8 +200,11 @@ def run(base, shots=False):
             check("every seat on the full floor is reachable",all(m.get("reach",{}).get("reachable",True) for m in st["machines"]))
             dbl=next(b for b in st["banks"] if b["shape"]=="double10")
             rows=sorted(set(m["y"] for m in st["machines"] if m["uid"] in dbl["uids"]))
-            check("twin rows both face forward with a walking aisle between them",len(rows)==2 and rows[1]-rows[0]==2 and pg.evaluate("""(rows)=> {
-                const w=walkGrid();return Array.from({length:5},(_,i)=>(8+i)+','+(rows[0]+1)).every(k=>w.ok.has(k));
+            check("twin rows both face forward with stools between them and aisles on either side",len(rows)==2 and rows[1]-rows[0]==2 and pg.evaluate("""(rows)=> {
+                const w=walkGrid();const aisle=Array.from({length:5},(_,i)=>[8+i,rows[0]+1]);
+                return aisle.every(([x,y])=>w.seats.has(x+','+y)&&!w.ok.has(x+','+y)
+                    && !!document.querySelector('.tile[data-x="'+x+'"][data-y="'+y+'"]'))
+                    && [7,13].every(x=>w.ok.has(x+','+(rows[0]+1)));
             }""",rows))
 
             first=st["machines"][0]["uid"]
@@ -271,7 +274,19 @@ def run(base, shots=False):
                   const gs=[...document.querySelectorAll('#guests .guest')];
                   return {n:gs.length,stable:__stable.every(e=>e.isConnected),
                     drift:__stable.some((e,i)=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].some((v,j)=>Math.abs(v-__pos[i][j])>1)}),
-                    bad:gs.filter(e=>!w.ok.has(Math.floor(+e.dataset.u)+','+Math.floor(+e.dataset.v))).map(e=>[e.dataset.u,e.dataset.v]),
+                    bad:gs.filter(e=>{
+                      const key=Math.floor(+e.dataset.u)+','+Math.floor(+e.dataset.v);
+                      if(e.dataset.pose==='seated') {
+                        const m=S.st.machines.find(m=>m.uid===e.dataset.seat);
+                        if(!m) return true;
+                        const cab=document.querySelector('.cab[data-uid="'+m.uid+'"]');
+                        if(!cab) return true;
+                        const n=(x,k)=>parseFloat(x.style[k]);
+                        return Math.abs(n(e,'left')+n(e,'width')*64/128-n(cab,'left')-n(cab,'width')*80/160)>.1
+                          || Math.abs(n(e,'top')+n(e,'height')*132/160-n(cab,'top')-n(cab,'height')*264/288)>.1;
+                      }
+                      return !w.ok.has(key)||w.seats.has(key);
+                    }).map(e=>[e.dataset.u,e.dataset.v,e.dataset.pose]),
                     away:gs.filter(e=>e.dataset.dir!=='front').length};
                 }"""))
                 pg.wait_for_timeout(200)

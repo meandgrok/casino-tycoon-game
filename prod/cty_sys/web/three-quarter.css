@@ -857,3 +857,210 @@ html body.cty-landscape #modal-card .btn.sec {
 html body.cty-landscape #floor-stats .fs-head button {
   background:#35194a !important; border-color:#c89b4c !important; color:#fff3de !important;
 }
+
+/* Lilah batch 2: HUD artwork. Paint only; retain the existing control layout. */
+html body.cty-landscape #stage#stage#stage#stage .panel:not(#cz-banner):not(.zp-stack):not(#run-hud),
+html body.cty-landscape #stage#stage#stage#stage :is(#floor-stats, #side, #modal-card) {
+  background: #64112a !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--ct-hud-panel) !important;
+  border-image-slice: 32 fill !important;
+  border-image-width: 32px !important;
+  border-image-repeat: stretch !important;
+  box-shadow: none !important;
+}
+
+html body.cty-landscape #stage#stage#stage#stage :is(.btn, .btab, .bank-shape-btn, .bank-trope-btn, .preset-btn, .speed, .rail-btn, .filter, .diff-btn, .bp-tab, .cz-preset),
+html body.cty-landscape #stage#stage#stage#stage #zoom-pan button,
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib:not(.build-btn) .b,
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib.build-btn,
+html body.cty-landscape #stage#stage#stage#stage #btn-build {
+  background: var(--ct-hud-button-normal) center / 100% 100% no-repeat border-box !important;
+  border-color: transparent !important;
+  border-image: none !important;
+  border-radius: 8px !important;
+  color: #fff3de !important;
+  box-shadow: none !important;
+  text-shadow: 0 1px 2px #2b0714;
+}
+html body.cty-landscape #stage#stage#stage#stage :is(.btn, .btab, .bank-shape-btn, .bank-trope-btn, .preset-btn, .speed, .rail-btn, .filter, .diff-btn, .bp-tab, .cz-preset):is(.on, .sel, [aria-expanded="true"]),
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib[aria-expanded="true"]:not(.build-btn) .b {
+  background: var(--ct-hud-button-pressed) center / 100% 100% no-repeat border-box !important;
+  outline: 1px solid #f6c85a;
+  outline-offset: -2px;
+}
+html body.cty-landscape #stage#stage#stage#stage :is(.btn, .btab, .bank-shape-btn, .bank-trope-btn, .preset-btn, .speed, .rail-btn, .filter, .diff-btn, .bp-tab, .cz-preset):hover:not(:disabled),
+html body.cty-landscape #stage#stage#stage#stage #zoom-pan button:hover:not(:disabled),
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib:not(.build-btn):hover .b,
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib.build-btn:hover {
+  background: var(--ct-hud-button-hover) center / 100% 100% no-repeat border-box !important;
+}
+html body.cty-landscape #stage#stage#stage#stage :is(.btn, .btab, .bank-shape-btn, .bank-trope-btn, .preset-btn, .speed, .rail-btn, .filter, .diff-btn, .bp-tab, .cz-preset):active:not(:disabled),
+html body.cty-landscape #stage#stage#stage#stage #zoom-pan button:active:not(:disabled),
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib:not(.build-btn):active .b,
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib.build-btn:active {
+  background: var(--ct-hud-button-pressed) center / 100% 100% no-repeat border-box !important;
+}
+html body.cty-landscape #stage#stage#stage#stage :is(.btn.pri, .bank-shape-btn, .bank-trope-btn, .btab, .diff-btn, .filter) :is(b, span):not(.th),
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib.build-btn :is(.cap, b, small) {
+  color: #fff3de;
+}
+html body.cty-landscape #stage#stage#stage#stage .btn.pri {
+  outline: 1px solid #f6c85a;
+  outline-offset: -1px;
+  color: #ffe58a !important;
+}
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib.build-btn :is(.cap, b, small) { color: #fff3de !important; }
+html body.cty-landscape #stage#stage#stage#stage .edge-icons .ib.build-btn .b {
+  background: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html body.cty-landscape #stage#stage#stage#stage :is(#zoom-pan svg, .edge-icons .ib svg) { stroke: #ffe3a0 !important; }
+
+html body.cty-landscape #stage#stage#stage#stage :is(.pill-stat, .cz-badge, .casino-btn, #kpi-daylabel, #run-hud, .zp-stack),
+html body.cty-landscape #stage#stage#stage#stage #floor.tq-floor .bank-spot.empty .spot-tag {
+  background: var(--ct-hud-pill) center / 100% 100% no-repeat border-box !important;
+  border-color: transparent !important;
+  border-image: none !important;
+  color: #fff3de !important;
+  box-shadow: none !important;
+}
+html body.cty-landscape #stage#stage#stage#stage #floor.tq-floor .bank-spot.empty { padding: 8px; }
+html body.cty-landscape #stage#stage#stage#stage #floor.tq-floor .bank-spot.empty .spot-tag {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  max-width: calc(100% - 4px);
+  padding: 6px 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  line-height: 1.15;
+  font-size: min(16px, var(--cfs, 12px)) !important;
+  letter-spacing: 0;
+}
+
+/* Keep decorative artwork clear of text without moving the existing controls. */
+html body.cty-landscape #stage#stage#stage#stage :is(.panel, #side, #floor-stats, #modal-card):not(#cz-banner):not(.zp-stack):not(#run-hud) {
+  border-image-source: var(--ct-hud-panel) !important;
+  border-image-slice: 32 fill !important;
+  border-image-width: 32px !important;
+}
+
+/* Draw large panel frames behind their contents. */
+html body.cty-landscape #stage#stage#stage#stage #run-hud {
+  background: none !important;
+  border-color: transparent !important;
+  isolation: isolate;
+}
+html body.cty-landscape #stage#stage#stage#stage #run-hud::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  inset: -7px -28px;
+  background: var(--ct-hud-pill) center / 100% 100% no-repeat;
+  pointer-events: none;
+  z-index: -1;
+}
+
+html body.cty-landscape #stage#stage#stage#stage :is(#floor-stats dd, .hud-counts > span, .cz-stat, #eod .stile) {
+  position: relative;
+  isolation: isolate;
+  background: none !important;
+  border-image: none !important;
+  border-top-color: transparent !important;
+}
+html body.cty-landscape #stage#stage#stage#stage :is(#floor-stats dd, .hud-counts > span, .cz-stat, #eod .stile)::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -1px -5px;
+  background: var(--ct-hud-stat-chip) center / 100% 100% no-repeat;
+}
+html body.cty-landscape #stage#stage#stage#stage #floor-stats dd {
+  text-align: center;
+}
+html body.cty-landscape #stage#stage#stage#stage #floor-stats dd::before {
+  left: -8px;
+  right: -2px;
+  width: auto;
+}
+html body.cty-landscape #stage#stage#stage#stage .hud-counts {
+  border-left-color: rgba(200,155,76,.4) !important;
+  border-right-color: rgba(200,155,76,.4) !important;
+  color: #fff3de !important;
+}
+html body.cty-landscape #stage#stage#stage#stage .hud-counts b { color: #ffe3a0 !important; }
+html body.cty-landscape #stage#stage#stage#stage :is(#eod .stile)::before {
+  inset: -12px;
+  background: none;
+  border: 0 solid transparent;
+  border-image-source: var(--ct-hud-panel);
+  border-image-slice: 32 fill;
+  border-image-width: 16px;
+  border-image-repeat: stretch;
+}
+html body.cty-landscape #stage#stage#stage#stage #eod .stile { text-align: center; }
+
+html body.cty-landscape #stage#stage#stage#stage #btn-play-buy .b {
+  background: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html body.cty-landscape #stage#stage#stage#stage #side .scard:hover {
+  border-color: rgba(200,155,76,.7) !important;
+}
+html body.cty-landscape #ctx {
+  background: #4f1227 !important;
+  border-color: #c89b4c !important;
+  color: #fff3de !important;
+}
+
+
+/* Inset the side panel's content inside its frame, preserving its available width. */
+html body.cty-landscape #stage#stage#stage#stage #side {
+  padding: 8px 6px 8px !important;
+}
+html body.cty-landscape #stage#stage#stage#stage #side .build-head {
+  padding: 6px 6px 8px;
+}
+html body.cty-landscape #stage#stage#stage#stage #side .build-body {
+  padding-left: 6px;
+  padding-right: 6px;
+  padding-bottom: 8px;
+}
+html body.cty-landscape #stage#stage#stage#stage #side .build-subrow {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+html body.cty-landscape #stage#stage#stage#stage #side .bank-trope-btn {
+  padding-bottom: 9px !important;
+}
+html body.cty-landscape #stage#stage#stage#stage #floor-stats .fs-head {
+  padding-top: 4px;
+}
+html body.cty-landscape #stage#stage#stage#stage #floor-stats {
+  padding-bottom: 16px !important;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #side { padding: 10px 8px 10px !important; }
+html body.cty-landscape #stage#stage#stage#stage #side .build-head { padding: 4px 4px 6px !important; }
+html body.cty-landscape #stage#stage#stage#stage #side .build-body { padding-left: 4px !important; padding-right: 4px !important; }
+html body.cty-landscape #stage#stage#stage#stage #side .build-subrow { padding-left: 4px !important; padding-right: 4px !important; }
+html body.cty-landscape #stage#stage#stage#stage #side > :not(.build-head):not(.build-body):not(.build-subrow) {
+  margin-left: 4px;
+  margin-right: 4px;
+}
+html body.cty-landscape #stage#stage#stage#stage #floor-stats dd { text-align: center !important; }
+html body.cty-landscape #stage#stage#stage#stage #floor-stats dd::before { left: -10px; right: -5px; }
+html body.cty-landscape #stage#stage#stage#stage .hud-counts > span::before,
+html body.cty-landscape #stage#stage#stage#stage .cz-stat::before { left: -7px; right: -7px; }
+
+html body.cty-landscape #stage#stage#stage#stage :is(.btn, .btab, .bank-shape-btn, .bank-trope-btn, .preset-btn, .speed, .filter, .bp-tab, .cz-preset, .edge-icons .ib) {
+  transition: none !important;
+}

@@ -43,8 +43,9 @@ function guestBox(arch, seated = false) {
   const K = typeof S !== "undefined" && S && S.st ? tqScale() : 1;
   const factor = 0.40 * Math.max(K, 0.82);
   if (seated) {
-    const f = 0.37 * Math.max(K, 0.82);
-    return { l, w: 256 * f, h: 320 * f, dx: 128 * f, foot: 300 * f, head: 70 * f };
+    const f = 94 * K / 320;
+    const anchor = window.CT_ASSETS.anchors.patron_seat;
+    return { l, w: 256 * f, h: 320 * f, dx: anchor[0] * 2 * f, foot: anchor[1] * 2 * f, head: 70 * f };
   }
   return { l, w: 224 * factor, h: 272 * factor, dx: 112 * factor, foot: 256 * factor, head: 38 * factor };
 }
@@ -59,7 +60,8 @@ function setGuestFrame(x, heading, col, seated = false) {
   // Strict view rule: seated patrons and walkers always show their front to the camera.
   const frames = [0, 1, 2, 1];
   const frame = Math.abs(Math.round(col || 0)) % frames.length;
-  const arch = x.g ? x.g.arch : "Tourist";
+  const arch = x.g ? window.CT_ASSETS.patronLook(x.g) : "Tourist";
+  x.el.dataset.look = arch;
   const walking = x.el.classList.contains("walking");
   const src = window.CT_ASSETS.patronSrc(arch, seated, "down", walking ? frames[frame] : 1);
   const pose = seated ? "seated" : "standing";
@@ -122,7 +124,7 @@ const SPEED_TPS = 6; // ticks per second at 1x: a full day is 100 s at normal sp
    93 x 50, so the base sits inside its tile (front and back vertices on the tile's, sides inset) with its centre on the tile centre. */
 const CASHIER_ART = { file: "floor_cashier-booth-256x512.png", w: 256, h: 512, cx: 127, cy: 447 }, CASH_K = 0.415;
 /* Where guests queue at the cage: its window faces sw (+y), so they stand on the tile in front of it, spread across it. */
-const CASH_SPOTS = [[0.45, 1.25], [0.45, 1.95], [0.45, 2.65], [0.45, 3.35], [0.45, 1.6], [0.45, 2.3], [0.45, 3.0], [0.45, 3.7]];
+const CASH_SPOTS = [[0.4, 1.55], [-0.5, 0.5], [-1.5, 0.5], [0.4, 3.5], [-0.5, 3.5], [0.4, 4.5], [-2.5, 0.5], [-1.5, 3.5]];
 /* Chess-style floor coordinates: column letter = x (A = 0), row number = y + 1. Same rule as engine.coord. */
 const COORD_COLS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const coordAt = (x, y) => (x == null || y == null || x < 0 || y < 0 || x >= COORD_COLS.length ? null : COORD_COLS[x] + (y + 1));
@@ -255,6 +257,8 @@ function pointerTile(ev) {
 const machineAt = (x, y) => S.st.machines.find((m) => !m.stored && m.x === x && m.y === y);
 const blockedAt = (x, y) => S.st.floor.blocked.find((b) => b.x === x && b.y === y);
 
+/* Shared floor depth: objects whose feet are lower on screen are drawn in front. */
+const tqDepth = (v) => Math.max(16, Math.round((v + 1) * 100));
 function tqScale() {
   const c = S && S.st && S.st.floor ? S.st.floor.cols : 9;
   return c >= 15 ? 0.76 : c >= 13 ? 0.80 : c >= 11 ? 0.88 : 1;
@@ -326,7 +330,7 @@ function buildFloor() {
 
 function sprite(src, u, v, w, h, cls = "sprite", extra = "") {
   const p = scr(u, v);
-  return `<div class="${cls}" ${extra} style="left:${p.x - w / 2}px;top:${p.y - h}px;z-index:${Math.round((v + 0.5) * 100)}"><img class="art" src="${src}" alt="" style="width:${w}px;height:${h}px;object-fit:contain"></div>`;
+  return `<div class="${cls}" ${extra} style="left:${p.x - w / 2}px;top:${p.y - h}px;z-index:${tqDepth(v)}"><img class="art" src="${src}" alt="" style="width:${w}px;height:${h}px;object-fit:contain"></div>`;
 }
 function morph(E, N) {
   if (E.tagName !== N.tagName) { E.replaceWith(N); return; }
@@ -445,7 +449,7 @@ function renderFloor() {
         const shName = fl.bank_shapes?.[sp.default_shape]?.name || sp.default_shape;
         spotItems.push(["spot:" + sp.id,
           `<div class="${cls}" data-spot="${sp.id}" title="${esc(sp.name)} · Fits: ${sp.shapes.join(", ")}" style="left:${p.x + 4}px;top:${p.y + 4}px;width:${sw}px;height:${sh}px">`
-          + `<span class="spot-tag">+ ${esc(sp.name)} (${esc(shName)})</span></div>`
+          + `<span class="spot-tag">+ ${esc(sp.w <= 2 ? sp.name.replace(" End-Cap", " Pair") : sp.name)}</span></div>`
         ]);
       } else {
         const bank = (S.st.banks || []).find((b) => b.id === sp.bank_id);
@@ -473,7 +477,7 @@ function renderFloor() {
       const p = scr(b.x + 0.5, b.y + 1.05);
       const left = Math.min(p.x - cw / 2, OX + fl.cols * TILE_W - cw - 2);
       items.push(["decor:" + b.x + "," + b.y,
-        '<div class="sprite decor cashier" data-kind="cashier" data-coord="' + coordAt(b.x, b.y) + '" style="left:' + left + 'px;top:' + (p.y - ch) + 'px;z-index:' + Math.round((b.y + 1) * 100) + '">'
+        '<div class="sprite decor cashier" data-kind="cashier" data-coord="' + coordAt(b.x, b.y) + '" style="left:' + left + 'px;top:' + (p.y - ch) + 'px;z-index:' + tqDepth(b.y + 1.05) + '">'
         + '<img class="art" src="' + window.CT_ASSETS.props.cashier + '" alt="Cashier cage" style="width:' + cw + 'px;height:' + ch + 'px;object-fit:contain"></div>']);
     } else {
       items.push(["decor:" + b.x + "," + b.y,
@@ -498,7 +502,7 @@ function renderFloor() {
     if (bank.shape === "carousel3") {
       const mw = Math.min((maxX - minX + 1) * TILE_W + 16, 350 * K), mh = mw * 558 / 756;
       items.push(["sign:" + bank.id,
-        '<div class="tq-bank-sign tq-carousel-sign" data-bank="' + bank.id + '" style="left:' + (cx - mw / 2) + 'px;top:' + (baseY - mh + 8) + 'px;width:' + mw + 'px;height:' + mh + 'px;z-index:' + Math.round((sp.y + 0.6) * 100) + '">'
+        '<div class="tq-bank-sign tq-carousel-sign" data-bank="' + bank.id + '" style="left:' + (cx - mw / 2) + 'px;top:' + (baseY - mh + 8) + 'px;width:' + mw + 'px;height:' + mh + 'px;z-index:' + (tqDepth(sp.y + 0.8) - 1) + '">'
         + '<img src="' + window.CT_ASSETS.signs.carousel_marquee + '" alt="Jackpot Carousel Marquee"></div>']);
     } else if (bank.shape === "prog4") {
       const tw = (maxX - minX + 1) * TILE_W - 8, th = tw * 273 / 1004 * (K < 1 ? 0.82 : 1);
@@ -506,7 +510,7 @@ function renderFloor() {
       const anyPlaying = bank.uids.some((u) => S.busy?.has(u));
       const pool = Math.round(bank.jackpot_pool || 1000);
       items.push(["sign:" + bank.id,
-        '<div class="tq-bank-sign tq-prog-sign' + (anyPlaying ? ' tq-lit' : '') + '" data-bank="' + bank.id + '" style="left:' + (cx - tw / 2) + 'px;top:' + top + 'px;width:' + tw + 'px;height:' + th + 'px;z-index:' + Math.round((sp.y + 1) * 100 + 5) + '">'
+        '<div class="tq-bank-sign tq-prog-sign' + (anyPlaying ? ' tq-lit' : '') + '" data-bank="' + bank.id + '" style="left:' + (cx - tw / 2) + 'px;top:' + top + 'px;width:' + tw + 'px;height:' + th + 'px;z-index:' + (tqDepth(sp.y + 0.8) - 1) + '">'
         + '<img src="' + window.CT_ASSETS.signs.progressive_empty + '" alt="Progressive Jackpot Ticker"><span class="tq-ticker-val" id="ticker-' + bank.id + '">JACKPOT $' + pool.toLocaleString("en-US") + '</span></div>']);
     }
   }
@@ -519,8 +523,8 @@ function renderFloor() {
     const isPlaying = S.busy?.has(m.uid);
     const src = cabImg(g, "sw", m, isPlaying || isSel);
     const reach = m.reach && !m.reach.reachable;
-    const zCab = Math.round((m.y + 1) * 100) + 10;
-    const zStool = zCab + 8;
+    const zCab = tqDepth(m.y + 0.8);
+    const zStool = Math.max(zCab + 1, tqDepth(m.y + 0.8 + (STOOL_H - 8 * K) / TILE_H));
 
     items.push(["cab:" + m.uid,
       '<div class="cab tq-cab' + (isSel ? " sel" : "") + (isPlaying ? " playing" : "") + (reach ? " blocked" : "") + '" data-uid="' + m.uid + '" data-bank="' + (m.bank_id || "") + '" data-game="' + esc(m.game) + '" data-trope="' + esc(m.trope || "") + '" data-dir="front" data-coord="' + coordAt(m.x, m.y) + '" style="left:' + (p.x - CAB_TQ_W / 2) + 'px;top:' + (p.y - CAB_TQ_H * 500 / 576) + 'px;width:' + CAB_TQ_W + 'px;height:' + CAB_TQ_H + 'px;z-index:' + zCab + '">'
@@ -803,6 +807,7 @@ const SLOTS = [[0.5, 1.1], [0.14, 1.28], [0.86, 1.28], [0.32, 1.56], [0.68, 1.56
 /* SLOTS are written for a cabinet facing se (front = +y): [sideways, out from the cabinet centre's tile]. Turn them with the cabinet,
    so guests always stand on the screen side: out along the facing's front direction, sideways across it. */
 function standPoint(m, slot = 0) {
+  if (S.walk) return waitingPoint(m, slot);
   if (!slot) return { u: m.x + 0.5, v: m.y + 1.3 };
   const [a, b] = SLOTS[slot % SLOTS.length];
   return { u: m.x + a, v: m.y + b };
@@ -842,7 +847,8 @@ function cashSpot(g) {
   const c = S.st.floor.blocked.find((b) => b.kind === "cashier"); if (!c) return null;
   if (S.walk && !S.walk.cashOk) return null;        // a cabinet walls off the cage's queue tile: guests skip the cage
   const [a, b] = CASH_SPOTS[g.cashSlot ?? g.id % CASH_SPOTS.length];
-  return { u: c.x + a, v: c.y + b };
+  const p = { u: c.x + a, v: c.y + b };
+  return S.walk && !walkerTile(p.u, p.v) ? nearestAisle(p) : p;
 }
 /* Give every guest their own standing spot at the cage for each of their stops there (buying, and cashing out if they played):
    greedy by arrival, first spot (starting from the guest's own number) that nobody else occupies during those ticks, so two guests never stack. */
@@ -892,16 +898,23 @@ function itinerary(g, mById, slots) {
 /* ------------------------------------------------- Pass 9: aisles (solid cabinets, 4-directional tile paths) */
 /* Open aisle tiles: on the floor, no cabinet, no decor (the cashier cage is solid), plus the door tile just off the front edge. */
 function walkGrid() {
-  const f = S.st.floor, solid = new Set(f.blocked.map((b) => b.x + "," + b.y)), ok = new Set();
-  for (const m of S.st.machines) if (!m.stored) solid.add(m.x + "," + m.y);
+  const f = S.st.floor, solid = new Set(f.blocked.map((b) => b.x + "," + b.y)), ok = new Set(), seats = new Set();
+  for (const m of S.st.machines) if (!m.stored) {
+    solid.add(m.x + "," + m.y);
+    seats.add(m.x + "," + (m.y + 1));
+  }
   for (const sp of (f.bank_spots || [])) if (sp.locked) for (let dy = 0; dy < sp.h; dy++) for (let dx = 0; dx < sp.w; dx++) solid.add((sp.x + dx) + "," + (sp.y + dy));
-  for (let y = 0; y < f.rows; y++) for (let x = 0; x < f.cols; x++) if (!solid.has(x + "," + y)) ok.add(x + "," + y);
+  for (let y = 0; y < f.rows; y++) for (let x = 0; x < f.cols; x++) {
+    const k = x + "," + y;
+    if (!solid.has(k) && !seats.has(k)) ok.add(k);
+  }
   ok.add(f.entrance.x + "," + f.entrance.y);
   const q = f.cashier_queue, door = [f.entrance.x, f.entrance.y];
-  const cashOk = !!q && ok.has(q.x + "," + q.y) && !!tilePath(door, [q.x, q.y], ok);
-  return { ok, cashOk };
+  const c = f.blocked.find((b) => b.kind === "cashier");
+  const candidates = q ? [[q.x, q.y], ...(c ? [[c.x - 1, c.y], [c.x - 1, c.y + 1], [c.x, c.y + 2]] : [])] : [];
+  const cashOk = candidates.some((p) => ok.has(p[0] + "," + p[1]) && !!tilePath(door, p, ok));
+  return { ok, seats, cashOk };
 }
-/* Shortest path between two tiles over open tiles, orthogonal steps only (no diagonal corner cutting): [[x, y], ...] or null. */
 function tilePath(a, b, ok) {
   const ka = a[0] + "," + a[1], kb = b[0] + "," + b[1];
   if (!ok.has(ka) || !ok.has(kb)) return null;
@@ -916,20 +929,63 @@ function tilePath(a, b, ok) {
   }
   return null;
 }
-/* Route a guest's keyframes through the aisles: between two spots on different tiles, walk via the centres of the path's tiles. A segment from a
-   point in one tile to the centre of an orthogonal neighbour stays inside those two tiles, so a guest never crosses a cabinet's tile. */
+function walkerTile(u, v) {
+  return !S.walk || S.walk.ok.has(Math.floor(u) + "," + Math.floor(v));
+}
+function aisleOptions(target) {
+  const W = S.walk, f = S.st.floor, out = [];
+  if (!W.reachable) {
+    W.reachable = new Set();
+    const door = [f.entrance.x, f.entrance.y], q = [door];
+    W.reachable.add(door.join(","));
+    for (let i = 0; i < q.length; i++) {
+      const [x, y] = q[i];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = (x + dx) + "," + (y + dy);
+        if (W.ok.has(k) && !W.reachable.has(k)) { W.reachable.add(k); q.push([x + dx, y + dy]); }
+      }
+    }
+  }
+  for (const k of W.reachable) {
+    const [x, y] = k.split(",").map(Number);
+    if (y >= f.rows) continue;
+    const u = x + .5, v = y + .5;
+    out.push({ u, v, d: Math.hypot((u - target.u) * 1.1, v - target.v) });
+  }
+  return out.sort((a, b) => a.d - b.d || a.v - b.v || a.u - b.u);
+}
+function nearestAisle(target) {
+  const options = aisleOptions(target);
+  if (options.length) return { u: options[0].u, v: options[0].v };
+  const e = S.st.floor.entrance;
+  return { u: e.x + .5, v: e.y + .35 };
+}
+function waitingPoint(m, slot = 0) {
+  const W = S.walk;
+  W.waiting ||= new Map();
+  if (!W.waiting.has(m.uid)) W.waiting.set(m.uid, aisleOptions({ u: m.x + .5, v: m.y + 1.5 }).slice(0, 4));
+  const opts = W.waiting.get(m.uid);
+  if (!opts.length) return nearestAisle({ u: m.x + .5, v: m.y + 1.5 });
+  const p = opts[slot % opts.length];
+  return { u: p.u, v: p.v };
+}
+/* Walking routes stay in aisles; only a seated patron is drawn on a stool. */
 function routeKeys(k) {
   const W = S.walk; if (!W) return k;
+  k = k.map((p) => walkerTile(p.u, p.v) ? p : { ...p, ...nearestAisle(p) });
   const out = [k[0]];
   for (let i = 1; i < k.length; i++) {
     const a = k[i - 1], b = k[i], ta = [Math.floor(a.u), Math.floor(a.v)], tb = [Math.floor(b.u), Math.floor(b.v)];
     if (ta[0] !== tb[0] || ta[1] !== tb[1]) {
       const path = tilePath(ta, tb, W.ok);
       if (path && path.length > 2) {
-        const pts = [{ u: a.u, v: a.v }, ...path.slice(1, -1).map(([x, y]) => ({ u: x + 0.5, v: y + 0.5 })), { u: b.u, v: b.v }];
+        const pts = [{ u: a.u, v: a.v }, ...path.slice(1, -1).map(([x, y]) => ({ u: x + .5, v: y + .5 })), { u: b.u, v: b.v }];
         const seg = pts.slice(1).map((p, j) => Math.hypot(p.u - pts[j].u, p.v - pts[j].v)), tot = seg.reduce((x, y) => x + y, 0) || 1;
         let acc = 0;
-        for (let j = 1; j < pts.length - 1; j++) { acc += seg[j - 1]; out.push({ t: a.t + (b.t - a.t) * (acc / tot), u: pts[j].u, v: pts[j].v, at: null, w: b.w ?? a.w, leaving: b.leaving, route: true }); }
+        for (let j = 1; j < pts.length - 1; j++) {
+          acc += seg[j - 1];
+          out.push({ t: a.t + (b.t - a.t) * (acc / tot), u: pts[j].u, v: pts[j].v, at: null, w: b.w ?? a.w, leaving: b.leaving, route: true });
+        }
       }
     }
     out.push(b);
@@ -1252,6 +1308,82 @@ function layoutBubbles(cands) {
     c.lift = LANES[lane]; placed.push(R(c, c.x.mw, c.x.mh, c.lift));
   }
 }
+const WALK_OFFSETS = (() => {
+  const out = [];
+  for (const r of [.3, .55, .8, 1.1, 1.45, 1.8, 2.2, 2.7, 3.3, 4, 5, 6.5, 8, 10, 12]) {
+    const n = r < 1 ? 8 : 12;
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n;
+      out.push({ u: Math.cos(a) * r, v: Math.sin(a) * r, d: r });
+    }
+  }
+  return out;
+})();
+function walkerSeparation(ax, ay, p) {
+  const K = Math.max(tqScale(), .82);
+  const dx = (ax - p.s.x) / (43 * K);
+  const dy = (ay - (p.s.y + (p.seated ? 14 * K : 0))) / (70 * K);
+  return Math.hypot(dx, dy);
+}
+function spaceWalkers(cands) {
+  if (!S.walk) return;
+  const f = S.st.floor, placed = cands.filter((c) => c.seated);
+  const walkers = cands.filter((c) => !c.seated).sort((a, b) => a.x.g.t_arrive - b.x.g.t_arrive || a.x.g.id - b.x.g.id);
+  const machines = S.st.machines.filter((m) => !m.stored);
+  const valid = (u, v) => {
+    if (!walkerTile(u, v)) return false;
+    if (v >= f.rows) return Math.floor(u) === f.entrance.x && Math.floor(v) === f.entrance.y && v <= f.rows + .45;
+    return u >= .3 && u <= f.cols - .3 && v >= .35 && v <= f.rows - .08;
+  };
+  for (const c of walkers) {
+    const x = c.x, ou = +x.el.dataset.u, ov = +x.el.dataset.v;
+    let best = null;
+    const prev = x.spaceOffset || { u: 0, v: 0 };
+    const score = (o) => {
+      const u = ou + o.u, v = ov + o.v;
+      if (!valid(u, v)) return null;
+      const s = scr(u, v);
+      let penalty = 0;
+      for (const p of placed) {
+        const sep = walkerSeparation(s.x, s.y, p);
+        if (sep < 1) penalty += (1 - sep) * 10 + 1;
+      }
+      let cabinetPenalty = 0;
+      for (const m of machines) {
+        if (Math.abs(u - (m.x + .5)) < .48 && v < m.y + .8 && v > m.y - .55) { cabinetPenalty = .45; break; }
+      }
+      const change = Math.hypot(o.u - prev.u, o.v - prev.v);
+      return { u, v, o, penalty, cost: penalty * 10 + o.d + cabinetPenalty + change * .35 };
+    };
+    best = score({ u: 0, v: 0, d: 0 });
+    if (!best || best.cost > 0) {
+      if (prev.u || prev.v) {
+        const t = score({ u: prev.u, v: prev.v, d: Math.hypot(prev.u, prev.v) });
+        if (t && (!best || t.cost < best.cost)) best = t;
+      }
+      if (!best || best.penalty > 0) {
+        for (const o of WALK_OFFSETS) {
+          if (best && best.penalty === 0 && o.d > best.cost) break;
+          const t = score(o);
+          if (t && (!best || t.cost < best.cost)) best = t;
+        }
+      }
+    }
+    if (!best) {
+      const p = nearestAisle({ u: ou, v: ov });
+      best = { u: p.u, v: p.v, o: { u: p.u - ou, v: p.v - ov } };
+    }
+    x.spaceOffset = { u: best.o.u, v: best.o.v };
+    c.s = scr(best.u, best.v);
+    x.el.style.left = Math.round(c.s.x - x.gb.dx) + "px";
+    x.el.style.top = Math.round(c.s.y - x.gb.foot) + "px";
+    x.el.dataset.u = best.u.toFixed(3);
+    x.el.dataset.v = best.v.toFixed(3);
+    x.el.style.zIndex = String(tqDepth(best.v));
+    placed.push(c);
+  }
+}
+
 function drawRun(guests, t, GL, BL, mById) {
   let inside = 0, playing = 0, walked = 0;
   const busy = new Set(), cands = [];
@@ -1264,7 +1396,7 @@ function drawRun(guests, t, GL, BL, mById) {
     if (sit) { playing++; busy.add(sit.uid); }
     if (!x.el) {
       x.el = document.createElement("div"); x.el.className = "guest tq-patron"; x.el.dataset.arch = x.g.arch; x.el.dataset.gid = x.g.id;
-      x.el.innerHTML = '<div class="gframe tq-gframe"><img class="tq-patron-img" src="' + window.CT_ASSETS.patronSrc(x.g.arch, !!sit, "down", 1) + '" alt=""></div>';
+      x.el.innerHTML = '<div class="gframe tq-gframe"><img class="tq-patron-img" src="' + window.CT_ASSETS.patronSrc(window.CT_ASSETS.patronLook(x.g), !!sit, "down", 1) + '" alt=""></div>';
       x.sheetImg = x.el.querySelector("img"); x.heading = null; x.col = null; x.pose = null;
       setGuestFrame(x, "sw", 1, !!sit);
       x.el.addEventListener("click", (e) => { const pt = pointerTile(e); if (pt) clickTile(pt.x, pt.y); });
@@ -1285,17 +1417,24 @@ function drawRun(guests, t, GL, BL, mById) {
     } else setGuestFrame(x, "sw", 1, !!seatM);
     let s = scr(p.u, p.v);
     if (seatM) {
-      // Keep every seated patron centred on the cabinet's own stool.
-      const stool = 39 * Math.max(tqScale(), .86) * 146 / 136;
+      // Align seated patron anchor (64, 132) with cabinet seat anchor (80, 264), at 1x.
       const cab = scr(seatM.x + 0.5, seatM.y + 0.8);
-      s = { x: cab.x, y: cab.y - 8 * tqScale() + stool + 1 };
+      const unit = 94 * tqScale() / 160;
+      const anchor = window.CT_ASSETS.anchors.cabinet_seat;
+      s = { x: cab.x + (anchor[0] - 80) * unit, y: cab.y + (anchor[1] - 250) * unit };
     }
-    const gl = Math.round(s.x - x.gb.dx) + "px", gt = Math.round(s.y - x.gb.foot) + "px";
+    const gl = (seatM ? s.x - x.gb.dx : Math.round(s.x - x.gb.dx)) + "px";
+    const gt = (seatM ? s.y - x.gb.foot : Math.round(s.y - x.gb.foot)) + "px";
     if (x.el.style.left !== gl) x.el.style.left = gl;
     if (x.el.style.top !== gt) x.el.style.top = gt;
     x.el.dataset.u = p.u.toFixed(3); x.el.dataset.v = p.v.toFixed(3);
     x.el.dataset.seat = seatM ? seatM.uid : "";
-    x.el.style.zIndex = String(seatM ? Math.round((seatM.y + 1) * 100) + 25 : Math.max(20, Math.round((p.v + 0.5) * 100) + 5));
+if (seatM) {
+      const K = tqScale(), sh = 39 * Math.max(K, .86) * 146 / 136;
+      const stoolZ = Math.max(tqDepth(seatM.y + .8) + 1, tqDepth(seatM.y + .8 + (sh - 8 * K) / TILE_H));
+      const feetV = (s.y + (320 * 94 * K / 320) - x.gb.foot - OY) / TILE_H;
+      x.el.style.zIndex = String(Math.max(stoolZ + 1, tqDepth(feetV)));
+    } else x.el.style.zIndex = String(tqDepth(p.v));
     x.el.dataset.at = cash ? "cashier" : !p.moving && p.seg.at ? p.seg.at : "";
     const leaving = p.seg.leaving || p.from.leaving;
     const wi = p.seg.w ?? p.from.w ?? 0;              // Pass 9: which round of interests the guest is on (they re-roll after each machine)
@@ -1323,8 +1462,9 @@ function drawRun(guests, t, GL, BL, mById) {
       if (mSrc && mImg.src !== mSrc) mImg.src = mSrc;
       x.fw = 32; x.fh = 36; x.mw = 32; x.mh = 36;
     }
-    cands.push({ x, s, depth: Math.round((p.v + 0.5) * 100) + 40 });
+    cands.push({ x, s, seated: !!seatM, depth: Math.round((p.v + 0.5) * 100) + 40 });
   }
+  spaceWalkers(cands);
   for (const c of cands) c.hidden = false;
   layoutBubbles(cands);
   for (const c of cands) {

@@ -38,9 +38,12 @@ class TestThreeQuarterCalibration(unittest.TestCase):
         self.assertIn('data-dir="front"', self.src)
 
     def test_guest_anchors_match_front_facing_sprites(self):
-        self.assertIn("foot: 300 * f", self.src)
+        self.assertIn("dx: anchor[0] * 2 * f, foot: anchor[1] * 2 * f", self.src)
         self.assertIn("foot: 256 * factor", self.src)
-        self.assertIn("s = { x: cab.x, y: cab.y - 8 * tqScale() + stool + 1 };", self.src)
+        self.assertIn("cabinet_seat: [80, 264]", self.assets)
+        self.assertIn("patron_seat: [64, 132]", self.assets)
+        self.assertIn("const anchor = window.CT_ASSETS.anchors.cabinet_seat;", self.src)
+        self.assertTrue((WEB / "assets/three-quarter/patrons/patron_regular_seated_front_2x.png").is_file())
         for name in ["granny", "tourist", "highroller", "whale", "influencer"]:
             self.assertIn("patron_" + name + "_seated_front_2x.png", self.assets)
             self.assertTrue((WEB / "assets/three-quarter/patrons" / ("patron_" + name + "_seated_front_2x.png")).is_file())

@@ -184,6 +184,31 @@
         down: [TQ + "/patrons/patron_influencer_walk_down_00_2x.png", TQ + "/patrons/patron_influencer_walk_down_01_2x.png", TQ + "/patrons/patron_influencer_walk_down_02_2x.png"],
         up: [TQ + "/patrons/patron_influencer_walk_up_00_2x.png", TQ + "/patrons/patron_influencer_walk_up_01_2x.png", TQ + "/patrons/patron_influencer_walk_up_02_2x.png"],
       },
+      "Regular": {
+        seated: TQ + "/patrons/patron_regular_seated_front_2x.png",
+        down: [TQ + "/patrons/patron_regular_walk_down_00_2x.png", TQ + "/patrons/patron_regular_walk_down_01_2x.png", TQ + "/patrons/patron_regular_walk_down_02_2x.png"],
+        up: [TQ + "/patrons/patron_regular_walk_up_00_2x.png", TQ + "/patrons/patron_regular_walk_up_01_2x.png", TQ + "/patrons/patron_regular_walk_up_02_2x.png"],
+      },
+    },
+    hud: {
+      panel: TQ + "/hud/hud_panel_frame_1x.png",
+      button_normal: TQ + "/hud/hud_button_normal_2x.png",
+      button_hover: TQ + "/hud/hud_button_hover_2x.png",
+      button_pressed: TQ + "/hud/hud_button_pressed_2x.png",
+      pill: TQ + "/hud/hud_pill_2x.png",
+      stat_chip: TQ + "/hud/hud_stat_chip_2x.png",
+    },
+    anchors: {
+      cabinet_seat: [80, 264],
+      patron_seat: [64, 132],
+    },
+    patronLook(g) {
+      if (!g) return "Tourist";
+      if (g.arch === "Regular" || g.arch === "regular") return "Regular";
+      // Cosmetic variation only: keep each guest's existing economic archetype.
+      if (g.arch === "Tourist" && Number.isInteger(g.id) && g.id % 3 === 1) return "Regular";
+      if (g.returning && Number.isInteger(g.id) && g.id % 2 === 0) return "Regular";
+      return g.arch;
     },
     patronSrc(arch, seated, dir, frame) {
       const p = this.patrons[arch] || this.patrons["Tourist"];
@@ -212,4 +237,7 @@
       return lit ? entry.lit : entry.idle;
     },
   };
+  for (const [name, src] of Object.entries(window.CT_ASSETS.hud)) {
+    document.documentElement.style.setProperty("--ct-hud-" + name.replace(/_/g, "-"), 'url("' + src + '")');
+  }
 })();
