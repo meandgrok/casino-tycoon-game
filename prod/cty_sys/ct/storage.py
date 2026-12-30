@@ -5,6 +5,7 @@ import os
 import hashlib
 import re
 import struct
+import tempfile
 
 import yaml
 
@@ -120,8 +121,57 @@ def save_info(slug):
             "path": f"saves/{slug}.yaml"}
 
 
+BACKUP_SUFFIX = ".v011-backup.yaml"
+
+
+def preserve_prebank_save(slug, path):
+    """Copy the exact original bytes before the first write over a save from before banks."""
+    if not os.path.exists(path):
+        return
+    with open(path, "rb") as fh:
+        original = fh.read()
+    try:
+        old = yaml.safe_load(original.decode("utf-8"))
+    except (yaml.YAMLError, UnicodeDecodeError):
+        old = None
+    if isinstance(old, dict) and "banks" in old:
+        return
+    backup = os.path.join(os.path.dirname(path), slug + BACKUP_SUFFIX)
+    if os.path.lexists(backup):
+        return
+    fd, tmp = tempfile.mkstemp(prefix=".backup-", suffix=".tmp", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(original)
+            fh.flush()
+            os.fsync(fh.fileno())
+        try:
+            os.link(tmp, backup)       # atomically publish, never replace an existing backup
+        except FileExistsError:
+            pass
+        except OSError:
+            # Some filesystems do not support hard links. Exclusive creation still never overwrites.
+            if os.path.lexists(backup):
+                return
+            try:
+                out = open(backup, "xb")
+            except FileExistsError:
+                return
+            try:
+                with out:
+                    out.write(original)
+                    out.flush()
+                    os.fsync(out.fileno())
+            except BaseException:
+                os.unlink(backup)
+                raise
+    finally:
+        os.unlink(tmp)
+
+
 def save_state(state):
     path = os.path.join(saves_dir(), _safe_slug(state["slug"]) + ".yaml")
+    preserve_prebank_save(state["slug"], path)
     text = "# Casino Tycoon — Operator Demo v1 save\n" + yaml.safe_dump(state, sort_keys=False, allow_unicode=True, width=120)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -158,7 +208,7 @@ def load_state(slug):
 def list_saves():
     out = []
     for f in sorted(os.listdir(saves_dir())):
-        if f.endswith(".yaml"):
+        if f.endswith(".yaml") and not f.endswith(BACKUP_SUFFIX):
             try:
                 with open(os.path.join(saves_dir(), f), encoding="utf-8") as fh:
                     st = yaml.safe_load(fh)
