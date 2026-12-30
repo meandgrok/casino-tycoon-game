@@ -1231,3 +1231,42 @@ html body.cty-landscape #stage#stage#stage#stage #eod .stile { padding: 30px !im
 html body.cty-landscape #stage#stage#stage#stage :is(.panel, #side, #floor-stats, #modal-card, #eod .stile):not(#cz-banner):not(.zp-stack):not(#run-hud) { border-width: 2px !important; border-style: solid !important; border-color: transparent !important; }
 html body.cty-landscape #stage#stage#stage#stage #eod .stile::before { inset: -2px !important; }
 html body.cty-landscape #stage#stage#stage#stage #side .bank-shape-btn { text-wrap: balance; }
+
+/* Inline sale confirmation inside the Build panel. */
+html body.cty-landscape #stage#stage#stage#stage #side .sell-confirm {
+  flex: none; width: 100%; box-sizing: border-box; height: auto;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-top: 8px; padding: 8px; border: 1px solid #c89b4c; border-radius: 8px;
+  background: #2c133c; color: #fff3de; font-size: 12px;
+}
+html body.cty-landscape #stage#stage#stage#stage #side .store-item:has(.sell-confirm) { flex-wrap: wrap; }
+html body.cty-landscape #stage#stage#stage#stage #side .sell-confirm > span { margin-right: auto; }
+
+/* Smaller windows: the play controls wrap and sit below Build and zoom. */
+@media (max-width: 1050px) {
+  html body.cty-landscape #stage#stage#stage#stage #run-hud {
+    left: 50% !important; bottom: 12px !important;
+    width: max-content !important; max-width: calc(100% - 56px) !important;
+    height: auto !important; min-height: 0 !important;
+    flex-wrap: wrap !important; justify-content: center; gap: 5px 10px !important;
+    padding: 5px 30px !important;
+  }
+  html body.cty-landscape #stage#stage#stage#stage #run-hud::before { inset: -6px -16px !important; }
+  html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-clock { min-width: 60px; }
+  html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-counts {
+    flex: 0 1 auto; flex-wrap: wrap; justify-content: center; gap: 4px 8px !important; padding: 0 4px !important;
+  }
+  html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-speed {
+    flex: 0 1 auto; flex-wrap: wrap; justify-content: center; gap: 5px !important; max-width: 100%;
+  }
+  html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-speed .speed {
+    min-width: 32px !important; height: 30px !important; padding: 0 6px !important;
+  }
+  html body.cty-landscape #stage#stage#stage#stage #run-hud :is(#btn-run, #btn-finish) { white-space: nowrap; }
+  html body.cty-landscape #stage#stage#stage#stage #play-left-icons,
+  html body.cty-landscape #stage#stage#stage#stage #zoom-pan { bottom: 78px !important; }
+}
+@media (max-width: 700px) {
+  html body.cty-landscape #stage#stage#stage#stage #play-left-icons,
+  html body.cty-landscape #stage#stage#stage#stage #zoom-pan { bottom: 112px !important; }
+}

@@ -303,19 +303,22 @@ def run(base, shots=False):
             pg.set_viewport_size({"width":1280,"height":800})
             pg.click("#btn-back")
 
-            # Legacy single machine: an enclosed machine remains flagged.
+            # Legacy single machine: an enclosed machine remains flagged in the renderer.
+            sys.path.insert(0, os.path.join(ROM, "tests"))
+            sys.path.insert(0, ROM)
+            from helpers import new_game
+            legacy = new_game("5", "Walled Legacy", opening=False)
+            for x, y in [(0,1),(1,1),(1,2),(0,2)]:
+                legacy.buy("Static Hour", x, y, "sw")
             g.api("/api/new",{"name":"Walled Legacy","seed":"5"})
-            g.api("/api/buy",{"game":"Static Hour","x":0,"y":1,"facing":"sw"})
-            for x,y in [(1,1),(1,2),(0,2)]:
-                g.api("/api/buy",{"game":"Static Hour","x":x,"y":y,"facing":"sw"})
-            # Show the unmigrated legacy floor in the renderer.
             g.resume()
-            st=g.state()
-            blocked=[m for m in st["machines"] if m.get("reach") and not m["reach"]["reachable"]]
-            check("a legacy machine with no aisle is flagged",len(blocked)>0,str([(m["x"],m["y"],m.get("reach")) for m in st["machines"]]))
+            view = legacy.view()
+            blocked=[m for m in view["machines"] if m.get("reach") and not m["reach"]["reachable"]]
+            pg.evaluate("(view) => setState(view)", view)
+            check("a legacy machine with no aisle is flagged",len(blocked)>0,str([(m["x"],m["y"],m.get("reach")) for m in view["machines"]]))
             check("blocked legacy cabinets show a warning on the new floor",pg.locator(".cab .reach-warn").count()==len(blocked))
             if blocked:
-                out=g.api("/api/run-day",{})
+                out=legacy.run_day()
                 ids={m["uid"] for m in blocked}
                 played=[s for guest in out["timeline"]["guests"] for s in guest["steps"] if s.get("uid") in ids]
                 check("unreachable machines get no plays",not played,str(played[:3]))

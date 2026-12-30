@@ -146,7 +146,7 @@ function gameStyle(game) {
 const FACINGS = ["se", "sw", "nw", "ne"];
 const FRONT = { se: [1, 0], sw: [0, 1], nw: [-1, 0], ne: [0, -1] };   // [dx, dy] in grid steps: where guests stand
 const FACE_NAME = { se: "SE", sw: "SW", nw: "NW", ne: "NE" };
-const facingOf = (m) => (FRONT[m?.facing] ? m.facing : "se");
+const facingOf = (m) => "sw";
 /* Dolphin Reef, Night Market, Hot Dog Jackpot and Dust Archive sit on Lilah's Upright v1 modular chassis instead: their sprite is
    composited in the browser (web/modular.js) from the kit layers plus that cabinet's own look (body / LED colour, topper / belly art). */
 function cabImg(g, facing = "sw", m = null, lit = false) {
@@ -159,7 +159,7 @@ function thumbImg(g, m = null) {
 }
 
 /* ------------------------------------------------------------------ state */
-const S = { st: null, cat: {}, tool: "play", difficulty: "medium", statsOpen: false, zoom: 1, panX: 0, panY: 0, buildTab: "store", bankShape: "row4", movingBank: null, targetSpot: null, placing: null, moving: null, pFacing: "se", hover: null, selected: null, running: false,
+const S = { st: null, cat: {}, tool: "play", difficulty: "medium", statsOpen: false, zoom: 1, panX: 0, panY: 0, buildTab: "store", bankShape: "row4", movingBank: null, targetSpot: null, placing: null, moving: null, pFacing: "sw", hover: null, selected: null, running: false,
   review: null, reviewDay: null, kpiOpen: new Set(), filter: "all", bpPeriod: "latest", unitBp: "today", sort: { key: "Net Win", dir: -1 }, lastRun: null, speed: 1 };
 
 async function api(path, body) {
@@ -181,6 +181,7 @@ async function act(path, body) {
 /* UI theme: one look, Vegas Bakelite. The body class in index.html skins every surface (web/themes.css). */
 const themeBadge = () => `<span class="theme-badge" data-theme="vegas-bakelite">Vegas Bakelite</span>`;
 function setState(st) {
+  for (const m of st.machines || []) m.facing = "sw";
   S.st = st; S.cat = Object.fromEntries(st.catalog.map((g) => [g.game, g]));
   if (S.selected && !st.machines.find((m) => m.uid === S.selected)) S.selected = null;
   renderAll();
@@ -358,6 +359,17 @@ function patchLayer(L, items) {
   for (const [k, el] of map) if (!seen.has(k)) el.remove();
 }
 
+function bankMachines(b) {
+  return (b?.uids || []).map((uid) => S.st.machines.find((m) => m.uid === uid)).filter(Boolean);
+}
+function bankGames(b) { return [...new Set(bankMachines(b).map((m) => m.game))]; }
+function bankName(b) { return bankGames(b).length > 1 ? "Mixed bank" : b.game; }
+function bankRefund(b) {
+  return bankMachines(b).reduce((sum, m) => sum + Math.round(S.cat[m.game].buy_cost / 2), 0);
+}
+function bankUpkeep(b) {
+  return bankMachines(b).reduce((sum, m) => sum + S.cat[m.game].daily_upkeep, 0);
+}
 function bankOfMachine(m) {
   if (!m || !m.bank_id) return null;
   return (S.st.banks || []).find((b) => b.id === m.bank_id) || null;
@@ -560,58 +572,19 @@ function placeable(x, y) {
   if (blockedAt(x, y)) return false;
   const m = machineAt(x, y); return !m || m.uid === S.moving;
 }
-function hoverTile(x, y, t) {
-  const mode = S.placing || S.moving; if (!mode || S.running) return;
-  S.hover = { x, y };
-  const ok = placeable(x, y);
-  t.classList.add(ok ? "hover-ok" : "hover-bad");
-  $("#ghost")?.remove();
-  const mm = S.moving ? S.st.machines.find((m) => m.uid === S.moving) : S.placing.uid ? S.st.machines.find((m) => m.uid === S.placing.uid) : null;
-  const game = S.placing ? S.placing.game : mm.game;
-  const p = scr(x + 0.5, y + 0.5);
-  $("#sprites").insertAdjacentHTML("beforeend", `<div id="ghost" class="cab ghost${ok ? "" : " bad"}" style="left:${p.x - CAB_W / 2}px;top:${p.y - CAB_FOOT}px;z-index:${Math.round((x + y + 1) * 100) + 1}"><img class="art" src="${cabImg(S.cat[game], previewFacing(), mm)}" alt=""></div>`);
-}
-/* The angle a cabinet will get while you are placing or moving it (R turns it). */
-function previewFacing() { return S.pFacing; }
-function redrawGhost() { if (!S.hover) return; const t = $(`.tile[data-x="${S.hover.x}"][data-y="${S.hover.y}"]`); if (t && t.matches(":hover")) { t.classList.remove("hover-ok", "hover-bad"); hoverTile(S.hover.x, S.hover.y, t); } }
-function nextFacing(f) { return FACINGS[(FACINGS.indexOf(f) + 1) % FACINGS.length]; }
+function hoverTile(x, y, t) {}
+function previewFacing() { return "sw"; }
 function startMove(m) {
   const bank = bankOfMachine(m);
   if (bank) { S.movingBank = bank.id; S.moving = null; S.placing = null; toast("Click an open compatible spot to move this bank. Esc cancels."); renderAll(); return; }
-  S.moving = m.uid; S.placing = null; S.pFacing = facingOf(m); toast("Click a free tile to move it. R turns it. Esc cancels."); renderAll(); }
-async function rotateSelected(uid) {
-  const bank = bankOfMachine(S.st.machines.find((x) => x.uid === uid));
-  if (bank) { toast("Banks always face the viewer."); return null; }
-  const j = await act("/api/rotate", { uid });
-  if (j) { toast(`${S.cat[j.result.game].game} now faces ${FACE_NAME[j.result.facing]}`); }
-  return j;
-}
-/* R: turn whatever you are placing / moving, else the selected cabinet. */
-async function rotateKey() {
-  if (S.running || !S.st || $("#floor-screen").hidden || !$("#modal").hidden) return;
-  if (S.placing || S.moving) { S.pFacing = nextFacing(S.pFacing); toast(`Facing ${FACE_NAME[S.pFacing]}`); renderAll(); redrawGhost(); return; }
-  if (S.tool === "inspect" && S.selected) await rotateSelected(S.selected);
-  else if (S.tool === "customize" && S.czSel) await rotateSelected(S.czSel);
+  toast("Only banks can be moved. Choose a bank spot.", true);
 }
 async function clickTile(x, y) {
   if (S.running) { const rm = machineAt(x, y); if (rm) openUnitReview(rm.uid); return; }   // mid-day: a click opens that cabinet's live KPI Review
-  if (S.placing) {
-    if (!placeable(x, y)) return toast("That tile is taken", true);
-    const pl = S.placing;
-    const j = pl.uid ? await act("/api/move", { uid: pl.uid, x, y, facing: S.pFacing }) : await act("/api/buy", { game: pl.game, x, y, facing: S.pFacing });
-    if (j) {
-      toast(pl.uid ? (pl.game + " back on the floor") : ("Bought " + pl.game + " for " + money(S.cat[pl.game].buy_cost)));
-      if (pl.uid) { S.placing = null; S.buildTab = "cabinets"; }
-      renderAll();
-    }
-    return;
-  }
-  if (S.moving) {
-    if (!placeable(x, y)) return toast("That tile is taken", true);
-    const uid = S.moving;
-    const j = await act("/api/move", { uid, x, y, facing: S.pFacing });
-    if (j) { S.moving = null; S.czSel = uid; S.tool = "customize"; S.buildTab = "machine"; toast("Moved to " + coordAt(x, y)); renderAll(); }
-    return;
+  if (S.placing || S.moving || S.movingBank) {
+    const tileSpot = (S.st.floor.bank_spots || []).find((sp) => x >= sp.x && x < sp.x + sp.w && y >= sp.y && y < sp.y + sp.h);
+    if (tileSpot && (tileSpot.locked || !tileSpot.bank_id)) return clickBankSpot(tileSpot);
+    return toast("Choose a highlighted open bank spot. Banks can only go on bank spots.", true);
   }
   if (S.tool === "customize") {
     const cm = machineAt(x, y);
@@ -654,44 +627,9 @@ window.addEventListener("resize", fitFloor);
 /* ------------------------------------------------------------- side panel */
 function catMeta(g) { return `${g.reels} reels · ${g.mechanics.join(", ")} · ${g.vol}`; }
 function renderSide() {
-  const side = $("#side"), st = S.st;
+  const side = $("#side");
   renderCzBanner();
   if (S.tool === "customize" && !S.running) return renderCustomize(side);
-  return;
-  if (S.tool === "inspect" && S.selected) return renderInspector(side);
-  if (S.tool === "storage") {
-    const stored = st.machines.filter((m) => m.stored);
-    side.innerHTML = `<h3>STORAGE</h3><p class="hint">Stored cabinets are off the floor and cost no upkeep. Place one back or sell it for half its price.</p>` +
-      (stored.length ? stored.map((m) => { const g = S.cat[m.game]; return `<div class="store-item" data-uid="${m.uid}"><img src="${cabImg(g, facingOf(m), m)}" alt=""><b>${esc(m.game)}<br><span class="muted" style="font:12px Inter">RTP ${pct(m.rtp)}</span></b>
-        <button class="btn pri small place-stored">Place</button><button class="btn sec small sell-stored">Sell ${money(g.buy_cost / 2)}</button></div>`; }).join("") : `<p class="muted">Nothing in storage.</p>`) +
-      (S.placing?.uid ? `<p class="hint">Click a carpet tile to put <b>${esc(S.placing.game)}</b> back. R turns it (facing ${FACE_NAME[S.pFacing]}). Esc cancels.</p>` : "");
-    $$(".place-stored", side).forEach((b) => b.onclick = () => { const uid = b.closest(".store-item").dataset.uid; const sm = st.machines.find((m) => m.uid === uid); S.placing = { uid, game: sm.game }; S.pFacing = facingOf(sm); renderAll(); });
-    $$(".sell-stored", side).forEach((b) => b.onclick = () => sellMachine(b.closest(".store-item").dataset.uid));
-    return;
-  }
-  // machines catalog (PLACE MACHINE)
-  const pick = S.placing && !S.placing.uid ? S.cat[S.placing.game] : null;
-  let html = `<h3>PLACE MACHINE</h3>`;
-  if (pick) {
-    html += `<div class="place-preview"><img src="${cabImg(pick, S.pFacing)}" alt=""></div>
-      <div class="oswald" style="font-size:20px">${esc(pick.game)}</div><div class="pick-chips">${gameChips(pick)}</div>
-      <div class="hint">${esc(catMeta(pick))}<br>${esc(pick.provider)} · ${money(pick.buy_cost)} · ${money(pick.daily_upkeep)}/day upkeep</div>
-      <p class="hint">Click a carpet tile to place. Keep clicking to buy more. Press R to turn it (facing ${FACE_NAME[S.pFacing]}). Esc to stop.</p>
-      <button class="btn pri small" id="btn-cancel-place" style="width:100%">DONE PLACING</button><div style="height:10px"></div>`;
-  } else {
-    html += `<p class="hint">Pick a cabinet, then click a carpet tile. Click a placed cabinet to inspect it, move it, or set its RTP.</p>`;
-  }
-  html += `<div class="cat-list">` + st.catalog.map((g) => {
-    const s = gameStyle(g.game);
-    const afford = st.bankroll >= g.buy_cost;
-    return `<button class="cat-item${pick && pick.game === g.game ? " on" : ""}${g.unlocked && afford ? "" : " locked"}" data-game="${esc(g.game)}" ${g.unlocked && afford ? "" : "disabled"} title="${esc(g.theme1 + (g.theme2 ? " + " + g.theme2 : ""))}">
-      <img src="${cabImg(g, "se")}" alt="">
-      <span><span class="nm">${esc(g.game)}</span> ${gameChips(g, "cat")}<br><span class="meta">${esc(g.theme1)}${g.theme2 ? " + " + esc(g.theme2) : ""} · ${esc(catMeta(g))}</span></span>
-      <span class="price">${g.unlocked ? `<span class="${afford ? "" : "neg"}">${money(g.buy_cost)}</span><small>${money(g.daily_upkeep)}/day</small>` : `<img class="lock" src="${P("ui_icon-locked.png")}" alt=""><small>Unlocks Day ${g.unlock_day}</small>`}</span></button>`;
-  }).join("") + `</div>`;
-  side.innerHTML = html;
-  $$(".cat-item:not(.locked)", side).forEach((b) => b.onclick = () => { S.placing = { game: b.dataset.game }; S.moving = null; S.selected = null; renderAll(); });
-  const c = $("#btn-cancel-place"); if (c) c.onclick = () => { S.placing = null; renderAll(); };
 }
 /* Modular cabinet look (Upright v1): body colour, LED colour, topper / belly art, reset. Saved per cabinet in the YAML. */
 function lookControls(g, m) {
@@ -737,49 +675,6 @@ function wireLook(g, m) {
     };
   }
 }
-function renderInspector(side) {
-  const m = S.st.machines.find((x) => x.uid === S.selected), g = S.cat[m.game], s = gameStyle(m.game);
-  const lastDay = S.st.history_days.at(-1);
-  const volIdx = ["Low", "Med", "Med-High", "High"].indexOf(g.vol);
-  side.innerHTML = `<div class="insp-head"><img src="${thumbImg(g, m)}" alt=""${isModular(g) ? ' class="mod"' : ""}><div><h2>${esc(g.game)} <span class="coord-tag" id="insp-coord" title="Floor coordinate">· ${coordOf(m)}</span></h2><div class="sub">${esc(g.provider)} · on the floor since Day ${m.placed_day} · ${m.uid}</div>${gameChips(g, "insp")}</div></div>
-    ${isModular(g) ? lookControls(g, m) : ""}
-    <div class="irow"><span>THEMES</span><div class="mchips"><span class="theme">${iconSvg("theme", g.theme1)}${esc(g.theme1)}</span>${g.theme2 ? `<span class="theme">${iconSvg("theme", g.theme2)}${esc(g.theme2)}</span>` : ""}</div></div>
-    <div class="irow"><span>REELS</span><div class="reelbtns">${[3, 4, 5, 6].map((r) => `<span class="${r === g.reels ? "on" : ""}">${r}</span>`).join("")}</div></div>
-    <div class="irow"><span>MECHANICS</span><div class="mchips">${g.mechanics.map((x) => `<span>${iconSvg("mech", x)}${esc(x)}</span>`).join("")}</div></div>
-    <div class="irow"><span>VOLATILITY</span><div style="text-align:right;font-family:Oswald;letter-spacing:.04em">${esc(g.vol.toUpperCase())}</div></div>
-    <div class="volbar"><img src="${P("ui_slider-knob.png")}" alt="" style="left:${12.5 + volIdx * 25}%"></div>
-    <div class="rtp-box"><div class="rtp-top"><span class="oswald" style="color:var(--amber)">RTP</span><b id="rtp-val">${pct(m.rtp)}</b></div>
-      <input id="rtp-range" type="range" min="${g.min_rtp}" max="${g.max_rtp}" step="0.001" value="${m.rtp}">
-      <div class="rtp-lims"><span>Min ${pct(g.min_rtp)}</span><span>Theo hold <b id="rtp-hold">${pct(1 - m.rtp)}</b></span><span>Max ${pct(g.max_rtp)}</span></div>
-      <div style="display:flex;gap:6px;margin-top:6px"><button class="btn sec small" id="rtp-down" style="flex:1">− 0.5%</button><button class="btn sec small" id="rtp-def" style="flex:1">Default ${pct(g.default_rtp)}</button><button class="btn sec small" id="rtp-up" style="flex:1">+ 0.5%</button></div></div>
-    ${m.reach && !m.reach.reachable ? `<div class="reach-warn" id="insp-reach">⚠ <b>NO AISLE</b> · ${esc(m.reach.why)}. Guests can't play it until the tile in front of its screen (${esc(m.reach.approach_coord || "off the floor")}) is open and joined to the door.</div>` : ""}
-    <table class="stats"><tr><td>Bet range</td><td id="insp-bets">${betRange(m)}${m.bet_preset ? " · " + esc(betPresetName(m)) : ""}</td></tr><tr><td>Avg Bet (sheet)</td><td>${money2(g.avg_bet)}</td></tr><tr><td>Daily Upkeep</td><td>${money(g.daily_upkeep)} / day</td></tr>
-      <tr><td>Cabinet</td><td>${esc(g.cabinet)}</td></tr><tr><td>Coordinate</td><td id="insp-coord-cell">${coordOf(m)}</td></tr><tr><td>Facing</td><td id="insp-facing">${FACE_NAME[facingOf(m)]}</td></tr><tr><td>Buy cost</td><td>${money(g.buy_cost)}</td></tr>
-      <tr><td>Title yesterday</td><td id="insp-last">${lastDay ? "…" : "no data yet"}</td></tr></table>
-    <button class="btn pri um-open" id="btn-unit-kpi" title="Today, yesterday and lifetime numbers for this one cabinet">KPI REVIEW</button>
-    <button class="btn sec rotate-btn" id="btn-rotate" title="Turn this cabinet to the next angle (R)">ROTATE (R) · <b>${FACE_NAME[facingOf(m)]}</b></button>
-    <button class="btn sec rotate-btn" id="btn-insp-cz" title="Floor Setup: bets, look, move and rotate in one place">SET BETS &amp; LOOK · CUSTOMIZE</button>
-    <div class="btnrow"><button class="btn sec" id="btn-move">MOVE</button><button class="btn sec" id="btn-store">STORE</button><button class="btn sec" id="btn-sell">SELL ${money(g.buy_cost / 2)}</button></div>`;
-  const rng = $("#rtp-range");
-  const sendRtp = async (v) => { const j = await act("/api/rtp", { uid: m.uid, rtp: v }); if (j) toast(`${g.game} RTP set to ${pct(j.result.rtp)}`); };
-  rng.oninput = () => { $("#rtp-val").textContent = pct(+rng.value); $("#rtp-hold").textContent = pct(1 - rng.value); };
-  rng.onchange = () => sendRtp(+rng.value);
-  $("#rtp-up").onclick = () => sendRtp(Math.round((m.rtp + 0.005) * 1000) / 1000);
-  $("#rtp-down").onclick = () => sendRtp(Math.round((m.rtp - 0.005) * 1000) / 1000);
-  $("#rtp-def").onclick = () => sendRtp(g.default_rtp);
-  if (isModular(g)) wireLook(g, m);
-  $("#btn-move").onclick = () => startMove(m);
-  $("#btn-rotate").onclick = () => rotateSelected(m.uid);
-  $("#btn-insp-cz").onclick = () => enterCustomize(m.uid);
-  $("#btn-unit-kpi").onclick = () => openUnitReview(m.uid);
-  $("#btn-store").onclick = async () => { const j = await act("/api/store", { uid: m.uid }); if (j) { S.selected = null; S.tool = "storage"; renderAll(); toast(`${g.game} moved to storage`); } };
-  $("#btn-sell").onclick = async () => { if (await sellMachine(m.uid)) { S.selected = null; S.tool = "machines"; renderAll(); } };
-  if (lastDay) api(`/api/review?day=${lastDay}`).then(({ review }) => {
-    const r = review.rows.find((x) => x.Game === g.game); const el = $("#insp-last");
-    if (el) el.textContent = r ? `${money(r["Net Win"])} net · ${r["Spins/Sess"]} spins/sess` : "not on floor";
-  }).catch(() => {});
-}
-
 function renderStats() {
   const st = S.st, floor = st.machines.filter((m) => !m.stored);
   $("#bankroll").textContent = money(st.bankroll);
@@ -1552,14 +1447,60 @@ function confirmDialog({ title, body, ok = "CONFIRM", cancel = "CANCEL", id = "c
     $("#confirm-cancel").focus();
   });
 }
+const closeSellConfirm = () => {
+  const box = $("#sell-confirm");
+  if (box) box.remove();
+};
 const sellBank = async (id) => {
   const b = (S.st.banks || []).find((x) => x.id === id); if (!b) return null;
-  const refund = S.cat[b.game].buy_cost * b.uids.length / 2;
-  const yes = await confirmDialog({ title: "SELL " + b.game.toUpperCase() + "?", body: "<p>Sell the whole bank (" + b.uids.length + " seats) for <b>" + money(refund) + "</b>, half of what you paid. This can't be undone.</p>", ok: "SELL FOR " + money(refund), id: "sell" });
-  if (!yes) return null;
-  const j = await act("/api/sell-bank", { bank_id: b.id });
-  if (j) toast("Sold bank for " + money(j.result.refund));
-  return j;
+  if (S.running) return toast("Sell banks between days", true);
+  const existing = $("#sell-confirm");
+  if (existing && existing.dataset.bank === id) { closeSellConfirm(); return null; }
+  closeSellConfirm();
+  if (b.stored) {
+    enterCustomize(null, "cabinets");
+  } else {
+    enterCustomize(b.uids[0], "machine");
+  }
+  const side = $("#side");
+  const trigger = b.stored
+    ? $$(".store-item[data-bank]", side).find((row) => row.dataset.bank === id)?.querySelector(".sell-stored-bank")
+    : $("#btn-sell-bank", side);
+  if (!trigger) return null;
+  const box = document.createElement("div");
+  box.id = "sell-confirm";
+  box.className = "sell-confirm";
+  box.dataset.bank = id;
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Confirm sale");
+  box.innerHTML = '<span>Sell for ' + esc(money(bankRefund(b))) + '?</span>'
+    + '<button type="button" class="btn pri small" id="sell-confirm-ok">Confirm</button>'
+    + '<button type="button" class="btn sec small" id="sell-cancel">Cancel</button>';
+  if (b.stored) {
+    const row = trigger.closest(".store-item");
+    row.appendChild(box);
+  } else {
+    trigger.parentElement.after(box);
+  }
+  const cancel = () => { closeSellConfirm(); trigger.focus(); };
+  $("#sell-cancel", box).onclick = cancel;
+  let busy = false;
+  $("#sell-confirm-ok", box).onclick = async () => {
+    if (busy) return;
+    busy = true;
+    const j = await act("/api/sell-bank", { bank_id: id });
+    closeSellConfirm();
+    if (j) {
+      toast("Sold bank for " + money(j.result.refund));
+      if (!b.stored) { S.czSel = null; S.buildTab = "store"; }
+      if (S.placing && S.placing.bank_id === id) S.placing = null;
+      if (S.movingBank === id) S.movingBank = null;
+      renderAll();
+    }
+  };
+  box.scrollIntoView({ block: "nearest" });
+  $("#sell-cancel", box).focus({ preventScroll: true });
+  return null;
 };
 const sellMachine = async (uid) => {
   const m = S.st.machines.find((x) => x.uid === uid); if (!m) return null;
@@ -1635,46 +1576,54 @@ function floorContext(ev) {
   if (S.running) { if (m) openCtx(ev, `${unitName(m.game, m)} · ${m.uid}`, [{ label: "KPI Review", hint: "live", run: () => openUnitReview(m.uid) }]); return; }
   const bank = bankOfMachine(m);
   if (bank) {
-    openCtx(ev, m.game + " · " + bank.uids.length + " seats", [
+    openCtx(ev, bankName(bank) + " · " + bank.uids.length + " seats", [
       { label: "Inspect", run: () => enterCustomize(m.uid, "machine") },
       { label: "KPI Review", run: () => openUnitReview(m.uid) },
       { label: "Move", run: () => { enterCustomize(m.uid, "machine"); startMove(m); } },
       { label: "Store", run: async () => { const j = await act("/api/store-bank", { bank_id: bank.id }); if (j) toast("Stored bank off the floor"); } },
       { sep: true },
-      { label: "Sell", hint: money(S.cat[m.game].buy_cost * bank.uids.length / 2), run: () => sellBank(bank.id) },
+      { label: "Sell", hint: money(bankRefund(bank)), run: () => sellBank(bank.id) },
     ]);
     return;
   }
-  const spot = (S.st.floor.bank_spots || []).find((sp) => x >= sp.x && x < sp.x + sp.w && y >= sp.y && y < sp.y + sp.h);
-  if (!m && spot) {
+  const spots = S.st.floor.bank_spots || [];
+  const spot = spots.find((sp) => x >= sp.x && x < sp.x + sp.w && y >= sp.y && y < sp.y + sp.h);
+  const bankBuys = (sp) => S.st.catalog.filter((g) => g.unlocked).map((g) => {
+    const shape = sp.shapes.includes(S.bankShape) ? S.bankShape : sp.default_shape;
+    const sh = S.st.floor.bank_shapes[shape];
+    const cost = g.buy_cost * sh.seats;
+    return { label: g.game, hint: money(cost) + " · " + sh.seats + " seats", disabled: S.st.bankroll < cost, run: async () => {
+      const j = await act("/api/buy-bank", { game: g.game, spot_id: sp.id, shape });
+      if (j) toast("Placed " + g.game + " bank on " + sp.name);
+    } };
+  });
+  if (spot) {
     if (spot.locked) openCtx(ev, spot.name, [{ label: "Locked until Floor Tier " + spot.unlock_tier, disabled: true, run() {} }]);
-    else if (!spot.bank_id) openCtx(ev, "Buy & Place here", S.st.catalog.filter((g) => g.unlocked).map((g) => {
-      const shape = spot.shapes.includes(S.bankShape) ? S.bankShape : spot.default_shape;
-      const cost = g.buy_cost * S.st.floor.bank_shapes[shape].seats;
-      return { label: g.game, hint: money(cost), disabled: S.st.bankroll < cost, run: async () => {
-        const j = await act("/api/buy-bank", { game: g.game, spot_id: spot.id, shape });
-        if (j) toast("Placed " + g.game + " on " + spot.name);
-      } };
-    }));
-    if (spot.locked || !spot.bank_id) return;
+    else if (!spot.bank_id) openCtx(ev, "Buy a bank · " + spot.name, bankBuys(spot));
+    else {
+      const occupied = (S.st.banks || []).find((b) => b.id === spot.bank_id);
+      const first = occupied && S.st.machines.find((x) => x.uid === occupied.uids[0]);
+      if (first) openCtx(ev, bankName(occupied), [{ label: "Inspect", run: () => enterCustomize(first.uid, "machine") }]);
+    }
+    return;
   }
-  if (m) {
-    openCtx(ev, `${m.game} · ${m.uid}`, [
-      { label: "Inspect", run: () => { S.placing = null; S.moving = null; enterCustomize(m.uid); } },
-      { label: "KPI Review", run: () => { enterCustomize(m.uid); openUnitReview(m.uid); } },
-      { label: "Move", run: () => { S.selected = m.uid; S.tool = "inspect"; startMove(m); } },
-      { label: "Rotate", hint: `R · ${FACE_NAME[facingOf(m)]}`, run: () => rotateSelected(m.uid) },
-      { label: "Store", run: async () => { const j = await act("/api/store", { uid: m.uid }); if (j) { S.selected = null; S.tool = "storage"; renderAll(); toast(`${m.game} moved to storage`); } } },
-      { sep: true },
-      { label: "Sell", hint: money(S.cat[m.game].buy_cost / 2), run: async () => { if (await sellMachine(m.uid)) { S.selected = null; S.tool = "machines"; renderAll(); } } },
-    ]);
-  } else if (dec) {
+  if (dec) {
     openCtx(ev, "Decor", [{ label: "Blocked by decor", disabled: true, run() {} }]);
+    return;
+  }
+  const open = spots.filter((sp) => !sp.locked && !sp.bank_id);
+  if (!open.length) {
+    toast("Banks go on bank spots. There are no open bank spots right now.");
+    return;
+  }
+  // Empty carpet cannot hold a cabinet. Each purchase here goes to an open bank spot.
+  if (open.length === 1) {
+    openCtx(ev, "Buy a bank · " + open[0].name, bankBuys(open[0]));
   } else {
-    openCtx(ev, "Buy & Place here", S.st.catalog.filter((g) => g.unlocked).map((g) => ({
-      label: g.game, hint: money(g.buy_cost), disabled: S.st.bankroll < g.buy_cost,
-      run: async () => { const j = await act("/api/buy", { game: g.game, x, y, facing: S.pFacing }); if (j) { toast(`Bought ${g.game} for ${money(g.buy_cost)}`); renderAll(); } },
-    })));
+    openCtx(ev, "Choose an open bank spot", open.map((sp) => {
+      const shape = sp.shapes.includes(S.bankShape) ? S.bankShape : sp.default_shape;
+      return { label: sp.name, hint: S.st.floor.bank_shapes[shape].name, run: () => openCtx(ev, "Buy a bank · " + sp.name, bankBuys(sp)) };
+    }));
   }
 }
 
@@ -1692,10 +1641,10 @@ function listContext(ev) {
   closeCtx();
   if (store) {
     const m = S.st && S.st.machines.find((x) => x.uid === store.dataset.uid && x.stored); if (!m) return;
-    const g = S.cat[m.game];
-    openCtx(ev, `${m.game} · ${m.uid}`, [
-      { label: "Place", hint: "back on the floor", run: () => { S.placing = { uid: m.uid, game: m.game }; S.pFacing = facingOf(m); renderAll(); } },
-      { label: "Sell", hint: money(g.buy_cost / 2), run: () => sellMachine(m.uid) },
+    const b = bankOfMachine(m);
+    if (b) openCtx(ev, bankName(b), [
+      { label: "Place", hint: "on a bank spot", run: () => { S.placing = { bank_id: b.id }; S.movingBank = null; renderAll(); } },
+      { label: "Sell", hint: money(bankRefund(b)), run: () => sellBank(b.id) },
     ]);
   } else if (save) {
     const load = save.querySelector(".load"), resume = save.querySelector("#btn-resume");
@@ -1931,7 +1880,7 @@ function renderCzBanner() {
   const st = S.st;
   const m = S.czSel && st.machines.find((x) => x.uid === S.czSel && !x.stored);
   const mid = m
-    ? '<div class="cz-b-sel"><span class="cz-b-name">' + esc(unitName(m.game, m)) + ' · ' + betRange(m) + '</span><span class="cz-qbar" id="cz-qbar">'
+    ? '<div class="cz-b-sel"><span class="cz-b-name">' + esc(bankOfMachine(m) && bankGames(bankOfMachine(m)).length > 1 ? "Mixed bank" : unitName(m.game, m)) + ' · ' + betRange(m) + '</span><span class="cz-qbar" id="cz-qbar">'
       + '<button type="button" class="btn sec small" id="czq-move">MOVE</button>'
       + '<button type="button" class="btn sec small" id="czq-bets">BETS</button>'
       + '<button type="button" class="btn sec small" id="czq-look">LOOK</button></span></div>'
@@ -2107,21 +2056,13 @@ function renderCustomize(side) {
         const sel = S.placing && S.placing.bank_id === b.id;
         return '<div class="store-item' + (sel ? " sel" : "") + '" data-bank="' + b.id + '">'
           + '<img src="' + thumbImg(g, { trope: b.trope }) + '" alt="">'
-          + '<b>' + esc(b.game) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">' + esc(sh.name) + ' · ' + b.uids.length + ' seats</span></b>'
+          + '<b>' + esc(bankName(b)) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">' + esc(sh.name) + ' · ' + b.uids.length + ' ' + (b.uids.length === 1 ? 'cabinet' : 'cabinets')
+          + (bankGames(b).length > 1 ? '<br>' + esc(bankGames(b).join(", ")) : '') + '</span></b>'
           + '<button type="button" class="btn pri small place-stored-bank">Place</button>'
-          + '<button type="button" class="btn sec small sell-stored-bank">Sell ' + money((g.buy_cost * b.uids.length) / 2) + '</button></div>';
+          + '<button type="button" class="btn sec small sell-stored-bank">Sell ' + money(bankRefund(b)) + '</button></div>';
       }).join("");
     }
-    const looseStored = stored.filter((sm) => !storedBanks.some((b) => b.uids.includes(sm.uid)));
-    if (looseStored.length) {
-      html += looseStored.map((sm) => {
-        const g = S.cat[sm.game];
-        return '<div class="store-item" data-uid="' + sm.uid + '">'
-          + '<img src="' + cabImg(g, "sw", sm) + '" alt="">'
-          + '<b>' + esc(sm.game) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">Legacy unit · RTP ' + pct(sm.rtp) + '</span></b>'
-          + '<button type="button" class="btn sec small sell-stored">Sell ' + money(g.buy_cost / 2) + '</button></div>';
-      }).join("");
-    }
+    const looseStored = [];
     if (!storedBanks.length && !looseStored.length) html += '<p class="muted">No stored banks yet.</p>';
   } else if (tab === "floor") {
     if (floorBanks.length) {
@@ -2131,7 +2072,7 @@ function renderCustomize(side) {
         const firstM = st.machines.find((x) => x.uid === b.uids[0]);
         return '<div class="store-item" data-uid="' + b.uids[0] + '">'
           + '<img src="' + thumbImg(g, firstM) + '" alt="">'
-          + '<b>' + esc(b.game) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">' + esc(sh.name) + ' · ' + esc(sp ? sp.name : b.spot_id) + ' · ' + money(g.daily_upkeep * b.uids.length) + '/day</span></b>'
+          + '<b>' + esc(bankName(b)) + '<br><span class="muted" style="font-size:10.5px;font-weight:500">' + esc(sh.name) + ' · ' + esc(sp ? sp.name : b.spot_id) + ' · ' + money(bankUpkeep(b)) + '/day</span></b>'
           + '<button type="button" class="btn sec small inspect-bank">Inspect</button></div>';
       }).join("");
     } else {
@@ -2160,9 +2101,10 @@ function renderCustomize(side) {
     const seatCount = selBank ? selBank.uids.length : 1;
     const curTrope = window.CT_ASSETS.tropeForGame(m.game, m);
     html += '<div class="insp-head"><img src="' + cabImg(g, "sw", m, true) + '" alt=""><div>'
-      + '<b>' + esc(m.game) + '</b>'
-      + '<div class="muted" style="font-size:11px">' + (sh ? esc(sh.name) + ' · ' + seatCount + ' front-facing seats' : 'Single unit · ' + coordOf(m)) + '</div>'
-      + '<div class="muted" style="font-size:11px">Upkeep ' + money(g.daily_upkeep * seatCount) + '/day · ' + g.vol + ' vol</div>'
+      + '<b>' + esc(selBank ? bankName(selBank) : m.game) + '</b>'
+      + '<div class="muted" style="font-size:11px">' + (sh ? esc(sh.name) + ' · ' + seatCount + ' front-facing ' + (seatCount === 1 ? 'seat' : 'seats') : esc(coordOf(m))) + '</div>'
+      + (selBank && bankGames(selBank).length > 1 ? '<div class="muted" style="font-size:11px">' + esc(bankGames(selBank).join(", ")) + '</div>' : '')
+      + '<div class="muted" style="font-size:11px">Upkeep ' + money(selBank ? bankUpkeep(selBank) : g.daily_upkeep) + '/day · ' + g.vol + ' vol</div>'
       + '</div></div>';
     // RTP controls (whole bank)
     html += '<div class="cz-card"><div class="cz-row"><b>RTP (whole bank)</b><span class="num">' + pct(m.rtp, 1) + '</span></div>'
@@ -2185,7 +2127,7 @@ function renderCustomize(side) {
     html += '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">'
       + (selBank ? '<button type="button" id="btn-move-bank" class="btn sec small">Move bank</button>' : '')
       + '<button type="button" id="btn-store-bank" class="btn sec small">Store</button>'
-      + '<button type="button" id="btn-sell-bank" class="btn sec small">Sell ' + money((g.buy_cost * seatCount) / 2) + '</button>'
+      + '<button type="button" id="btn-sell-bank" class="btn sec small">Sell ' + money(selBank ? bankRefund(selBank) : g.buy_cost / 2) + '</button>'
       + '</div>';
   }
   html += '</div>';
@@ -2240,10 +2182,8 @@ function renderCustomize(side) {
       toast("Click a highlighted open spot to place this bank");
       renderAll();
     });
-    $$(".sell-stored-bank", side).forEach((b) => b.onclick = async () => {
-      const bid = b.closest(".store-item").dataset.bank;
-      const j = await act("/api/sell-bank", { bank_id: bid });
-      if (j) toast("Sold bank for " + money(j.result.refund));
+    $$(".sell-stored-bank", side).forEach((b) => b.onclick = () => {
+      sellBank(b.closest(".store-item").dataset.bank);
     });
     $$(".sell-stored", side).forEach((b) => b.onclick = async () => {
       const uid = b.closest(".store-item").dataset.uid;
@@ -2276,14 +2216,11 @@ function renderCustomize(side) {
     if (mv && selBank) mv.onclick = () => { S.movingBank = selBank.id; S.placing = null; toast("Click an open compatible spot to move this bank"); renderAll(); };
     const stB = $("#btn-store-bank", side);
     if (stB) stB.onclick = async () => {
-      const j = selBank ? await act("/api/store-bank", { bank_id: selBank.id }) : await act("/api/store", { uid: m.uid });
+      const j = selBank ? await act("/api/store-bank", { bank_id: selBank.id }) : null;
       if (j) { S.czSel = null; S.buildTab = "cabinets"; renderAll(); toast("Stored off the floor"); }
     };
     const slB = $("#btn-sell-bank", side);
-    if (slB) slB.onclick = async () => {
-      const j = selBank ? await sellBank(selBank.id) : await sellMachine(m.uid);
-      if (j) { S.czSel = null; S.buildTab = "store"; renderAll(); }
-    };
+    if (slB) slB.onclick = () => { if (selBank) sellBank(selBank.id); };
   }
   if (tab === "env") {
     $$(".carpet-opt", side).forEach((b) => b.onclick = () => {
@@ -2391,15 +2328,10 @@ function wire() {
   $$(".filter").forEach((b) => b.onclick = () => { S.filter = b.dataset.filter; renderKpi(); });
   $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
   document.addEventListener("keydown", (e) => {
-    if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      const el = document.activeElement;
-      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
-      if (!$("#ctx").hidden) closeCtx();
-      e.preventDefault(); return rotateKey();
-    }
     if (e.key !== "Escape") return;
     if (!$("#modal").hidden) return closeModal();
     if (!$("#ctx").hidden) return closeCtx();
+    if ($("#sell-confirm")) { closeSellConfirm(); return; }
     if (S.placing || S.moving || S.movingBank) { S.placing = null; S.moving = null; S.movingBank = null; renderAll(); return; }
     if (S.tool === "customize") exitCustomize();
   });

@@ -53,9 +53,9 @@ class TestServer(unittest.TestCase):
         self.assertTrue(h["ok"]); self.assertEqual(h["catalog"], 8)
         code, j = self.post("/api/new", {"name": "API Palace", "seed": "11"})
         self.assertEqual(code, 200); self.assertEqual(j["state"]["bankroll"], 48200)
-        self.assertEqual(self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})[0], 200)
-        self.assertEqual(self.post("/api/buy", {"game": "Hot Dog Jackpot", "x": 2, "y": 1})[0], 400)
-        self.assertEqual(self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})[0], 400)
+        self.assertEqual(self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": "S1", "shape": "endcap2"})[0], 200)
+        self.assertEqual(self.post("/api/buy-bank", {"game": "Hot Dog Jackpot", "spot_id": "S1", "shape": "endcap2"})[0], 400)
+        self.assertEqual(self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": "S1", "shape": "endcap2"})[0], 400)
         code, j = self.post("/api/rtp", {"uid": "M1", "rtp": 0.99})
         self.assertEqual(j["result"]["rtp"], 0.97)
         code, j = self.post("/api/run-day", {})
@@ -82,7 +82,7 @@ class TestServer(unittest.TestCase):
 
     def test_rtp_bad_values_are_clean_400s(self):
         self.post("/api/new", {"name": "Rtp Guard", "seed": "1"})
-        self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})
+        self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": "S1", "shape": "endcap2"})
         for raw in (b'{"uid":"M1","rtp":null}', b'{"uid":"M1"}', b'{"uid":"M1","rtp":"inf"}', b'{"uid":"M1","rtp":"-inf"}',
                     b'{"uid":"M1","rtp":NaN}', b'{"uid":"M1","rtp":Infinity}', b'{"uid":"M1","rtp":-Infinity}', b'{"uid":"M1","rtp":"abc"}',
                     b'{"uid":"M1","rtp":[0.9]}', b'{"uid":"M1","rtp":{}}', b'{"uid":"M1","rtp":true}', b'[1,2]', b'{"rtp":0.9}'):
@@ -93,20 +93,50 @@ class TestServer(unittest.TestCase):
         self.assertEqual(self.post("/api/rtp", {"uid": "M1", "rtp": 0.95})[0], 200)
 
     def test_bool_coords_and_decor_messages(self):
-        self.post("/api/new", {"name": "Coord Guard", "seed": "1"})
-        for path, body in (("/api/buy", {"game": "Static Hour", "x": True, "y": False}), ("/api/buy", {"game": "Static Hour", "x": 1, "y": True})):
-            code, j = self.post(path, body)
-            self.assertEqual(code, 400); self.assertIn("whole numbers", j["error"])
-        self.assertEqual(self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})[0], 200)
-        code, j = self.post("/api/move", {"uid": "M1", "x": False, "y": True})
-        self.assertEqual(code, 400)
+        from helpers import new_game, engine
+        g = new_game(opening=False)
+        for x, y in ((True, False), (1, True)):
+            with self.assertRaisesRegex(engine.ActionError, "whole numbers"):
+                g.check_tile(x, y)
         for x, y in ((8, 0), (0, 0), (0, 6)):
-            code, j = self.post("/api/buy", {"game": "Static Hour", "x": x, "y": y})
-            self.assertEqual((code, j["error"]), (400, "blocked by decor"))
-            code, j = self.post("/api/move", {"uid": "M1", "x": x, "y": y})
-            self.assertEqual((code, j["error"]), (400, "blocked by decor"))
-        code, j = self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})
-        self.assertEqual((code, j["error"]), (400, "tile is taken"))
+            with self.assertRaisesRegex(engine.ActionError, "blocked by decor"):
+                g.check_tile(x, y)
+        self.post("/api/new", {"name": "Coord Guard", "seed": "1"})
+        code, j = self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": [0, 6], "shape": "endcap2"})
+        self.assertEqual(code, 400)
+
+    def test_single_cabinet_api_is_refused_without_changing_state(self):
+        self.post("/api/new", {"name": "Bank Only", "seed": "1"})
+        self.assertEqual(self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": "S1", "shape": "endcap2"})[0], 200)
+        before = self.get("/api/state")["state"]
+        for path, body, message in (
+            ("/api/buy", {"game": "Static Hour", "x": 0, "y": 3, "facing": "nw"}, "Single-cabinet buying"),
+            ("/api/move", {"uid": "M1", "x": 0, "y": 3}, "Single-cabinet moving"),
+            ("/api/rotate", {"uid": "M1"}, "Rotating cabinets"),
+            ("/api/rotate", {"uid": "M1", "facing": "ne"}, "Rotating cabinets"),
+        ):
+            code, j = self.post(path, body)
+            self.assertEqual(code, 400, path)
+            self.assertIn(message, j["error"])
+            self.assertEqual(self.get("/api/state")["state"], before)
+
+    def test_loading_legacy_save_over_api_migrates_and_first_save_keeps_backup(self):
+        from helpers import write_legacy_save
+        slug = write_legacy_save("API Legacy", ["Static Hour"] * 2 + ["Wire Garden"] * 3)
+        d = os.environ["CT_SAVES_DIR"]
+        with open(os.path.join(d, slug + ".yaml"), "rb") as fh:
+            original = fh.read()
+        code, j = self.post("/api/load", {"slug": slug})
+        self.assertEqual(code, 200)
+        st = j["state"]
+        self.assertEqual(len(st["machines"]), 5)
+        self.assertTrue(all(m.get("bank_id") and m["facing"] == "sw" for m in st["machines"]))
+        backup = os.path.join(d, slug + ".v011-backup.yaml")
+        self.assertFalse(os.path.exists(backup))
+        self.assertEqual(self.post("/api/save", {})[0], 200)
+        self.assertEqual(self.post("/api/save", {})[0], 200)
+        with open(backup, "rb") as fh:
+            self.assertEqual(fh.read(), original)
 
     def test_missing_save_is_404(self):
         code, j = self.post("/api/load", {"slug": "nope-nothing"})
@@ -123,7 +153,7 @@ class TestServer(unittest.TestCase):
     def test_save_collision_409_overwrite_and_rename(self):
         d = os.environ["CT_SAVES_DIR"]
         self.post("/api/new", {"name": "Twin Palace", "seed": "1"})
-        self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})
+        self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": "S1", "shape": "endcap2"})
         self.assertEqual(self.post("/api/save", {})[0], 200)                     # first save is fine
         self.assertEqual(self.post("/api/save", {})[0], 200)                     # same casino re-saves freely
         self.assertFalse(self.post("/api/run-day", {})[1]["state"]["unsaved"] is False)
@@ -163,67 +193,40 @@ class TestServer(unittest.TestCase):
     def test_unsaved_flag_over_api(self):
         st = self.post("/api/new", {"name": "Dirty Flag", "seed": "1"})[1]["state"]
         self.assertFalse(st["unsaved"])
-        st = self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})[1]["state"]
+        st = self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": "S1", "shape": "endcap2"})[1]["state"]
         self.assertTrue(st["unsaved"])
         self.assertFalse(self.post("/api/save", {})[1]["state"]["unsaved"])
 
-    def test_rotate_api(self):
-        self.post("/api/new", {"name": "Spin Hall", "seed": "3"})
-        code, j = self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})
-        self.assertEqual((code, j["result"]["facing"]), (200, "se"))
-        st = self.post("/api/save", {})[1]["state"]
-        self.assertFalse(st["unsaved"])
-        code, j = self.post("/api/rotate", {"uid": "M1"})
-        self.assertEqual((code, j["result"]["facing"]), (200, "sw"))
-        self.assertTrue(j["state"]["unsaved"])
-        self.assertEqual([self.post("/api/rotate", {"uid": "M1"})[1]["result"]["facing"] for _ in range(3)], ["nw", "ne", "se"])
-        code, j = self.post("/api/rotate", {"uid": "M1", "facing": "ne"})
-        self.assertEqual((code, j["result"]["facing"]), (200, "ne"))
-        self.assertEqual(self.get("/api/state")["state"]["machines"][0]["facing"], "ne")
-        for bad in ("up", "SW", 7, ["se"], ""):
-            code, j = self.post("/api/rotate", {"uid": "M1", "facing": bad})
-            self.assertEqual(code, 400, repr(bad)); self.assertIn("facing", j["error"])
-        self.assertEqual(self.post("/api/rotate", {"uid": "M404"})[0], 400)
-        self.assertEqual(self.post("/api/rotate", {})[0], 400)
-        self.assertEqual(self.get("/api/state")["state"]["machines"][0]["facing"], "ne")
-
-    def test_buy_and_move_take_an_optional_facing(self):
-        self.post("/api/new", {"name": "Facing Floor", "seed": "4"})
-        self.assertEqual(self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1, "facing": "nw"})[1]["result"]["facing"], "nw")
-        code, j = self.post("/api/buy", {"game": "Static Hour", "x": 2, "y": 1, "facing": "left"})
-        self.assertEqual(code, 400); self.assertIn("facing", j["error"])
-        self.assertEqual(len(self.get("/api/state")["state"]["machines"]), 1)
-        self.assertEqual(self.post("/api/move", {"uid": "M1", "x": 3, "y": 3})[1]["result"]["facing"], "nw")
-        self.assertEqual(self.post("/api/move", {"uid": "M1", "x": 4, "y": 4, "facing": "sw"})[1]["result"]["facing"], "sw")
-        self.assertEqual(self.post("/api/move", {"uid": "M1", "x": 5, "y": 5, "facing": 9})[0], 400)
-        m = self.get("/api/state")["state"]["machines"][0]
-        self.assertEqual((m["x"], m["y"], m["facing"]), (4, 4, "sw"))
-
     def test_facing_survives_save_and_load_over_api(self):
+        import yaml
         self.post("/api/new", {"name": "Spin Keep", "seed": "5"})
-        self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1, "facing": "ne"})
+        self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": "S1", "shape": "endcap2"})
         self.post("/api/save", {})
         path = os.path.join(os.environ["CT_SAVES_DIR"], "spin-keep.yaml")
         with open(path, encoding="utf-8") as fh:
-            self.assertIn("facing: ne", fh.read())
-        self.post("/api/new", {"name": "Elsewhere", "seed": "6"})
-        self.post("/api/load", {"slug": "spin-keep"})
-        self.assertEqual(self.get("/api/state")["state"]["machines"][0]["facing"], "ne")
-        # an old save with no facing key comes back facing se
-        with open(path, encoding="utf-8") as fh:
-            old = "".join(ln for ln in fh if "facing:" not in ln)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(old)
-        self.post("/api/load", {"slug": "spin-keep"})
-        self.assertEqual(self.get("/api/state")["state"]["machines"][0]["facing"], "se")
+            doc = yaml.safe_load(fh)
+        self.assertTrue(all(m["facing"] == "sw" for m in doc["machines"]))
+        for previous in ("ne", None):
+            doc["machines"][0]["facing"] = previous
+            if previous is None:
+                doc["machines"][0].pop("facing")
+            with open(path, "w", encoding="utf-8") as fh:
+                yaml.safe_dump(doc, fh, sort_keys=False)
+            self.post("/api/new", {"name": "Elsewhere", "seed": "6"})
+            self.assertEqual(self.post("/api/load", {"slug": "spin-keep"})[0], 200)
+            self.assertTrue(all(m["facing"] == "sw" for m in self.get("/api/state")["state"]["machines"]))
+            self.post("/api/save", {})
+            with open(path, encoding="utf-8") as fh:
+                self.assertTrue(all(m["facing"] == "sw" for m in yaml.safe_load(fh)["machines"]))
 
     def test_machine_review_api(self):
         self.post("/api/new", {"name": "Unit Hall", "seed": "7"})
-        self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1, "facing": "sw"})
-        self.post("/api/buy", {"game": "Lost & Found", "x": 3, "y": 1})
+        from helpers import write_legacy_save
+        slug = write_legacy_save("Unit Hall", ["Static Hour", "Lost & Found"], seed="7")
+        self.post("/api/load", {"slug": slug})
         r = self.get("/api/machine-review?uid=M1")["review"]
         self.assertEqual((r["history"], r["latest"], r["lifetime"]), ([], None, None))
-        self.assertEqual((r["unit"]["game"], r["unit"]["facing"], r["unit"]["x"], r["unit"]["y"]), ("Static Hour", "sw", 1, 1))
+        self.assertEqual((r["unit"]["game"], r["unit"]["facing"], r["unit"]["x"], r["unit"]["y"]), ("Static Hour", "sw", 2, 1))
         self.post("/api/run-day", {}); self.post("/api/run-day", {})
         r = self.get("/api/machine-review?uid=M1")["review"]
         self.assertEqual([h["Day"] for h in r["history"]], [1, 2])
@@ -238,7 +241,7 @@ class TestServer(unittest.TestCase):
 
     def test_machine_history_survives_save_and_load_over_api(self):
         self.post("/api/new", {"name": "Unit Keep", "seed": "8"})
-        self.post("/api/buy", {"game": "Static Hour", "x": 1, "y": 1})
+        self.post("/api/buy-bank", {"game": "Static Hour", "spot_id": "S1", "shape": "endcap2"})
         self.post("/api/run-day", {})
         before = self.get("/api/machine-review?uid=M1")["review"]
         self.post("/api/save", {})

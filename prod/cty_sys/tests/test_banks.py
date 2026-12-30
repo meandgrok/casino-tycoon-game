@@ -74,7 +74,7 @@ class TestBanksAndMigration(unittest.TestCase):
         # Strip banks field like a v0.1.1 save
         g.state.pop("banks", None)
         res = g.migrate_to_banks()
-        self.assertEqual(res["banks_created"], 1)  # Tier 1 has 1 unlocked spot (S1, 4 seats)
+        self.assertEqual(res["banks_created"], 2)  # one floor bank on S1 and one stored overflow bank
         self.assertEqual(res["migrated"], 4)
         self.assertEqual(res["stored_overflow"], 1)  # 5th machine safely stored
         # All migrated machines face front and keep their Day 1 history

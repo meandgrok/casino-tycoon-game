@@ -423,7 +423,7 @@ class TestPass9Api(unittest.TestCase):
 
     def test_flow(self):
         self.assertEqual(self.post("/api/new", {"name": "API Nine", "seed": "9"})[0], 200)
-        self.assertEqual(self.post("/api/buy", {"game": "Dust Archive", "x": 2, "y": 1})[0], 200)
+        self.assertEqual(self.post("/api/buy-bank", {"game": "Dust Archive", "spot_id": "S1", "shape": "endcap2"})[0], 200)
         c, j = self.post("/api/machine-bet", {"uid": "M1", "preset": "vip"})
         self.assertEqual((c, j["result"]["min_bet"], j["result"]["max_bet"]), (200, 25.0, 100.0))
         c, j = self.post("/api/machine-config", {"uid": "M1", "min_bet": 5, "max_bet": 50})
@@ -442,8 +442,8 @@ class TestPass9Api(unittest.TestCase):
         self.assertEqual((c, j["state"]["floor"]["cols"], j["state"]["floor"]["rows"]), (200, 11, 8))
         st = self.get("/api/rivals")["standing"]
         self.assertEqual(len(st["board"]), 4)
-        p = self.get("/api/path?from=5,8&to=3,1")["path"]
-        self.assertEqual((p[0], p[-1]), ([5, 8], [3, 1]))
+        p = self.get("/api/path?from=5,8&to=3,2")["path"]
+        self.assertEqual((p[0], p[-1]), ([5, 8], [3, 2]))
         c, j = self.post("/api/save", {})
         self.assertEqual(c, 200)
         self.assertRegex(j["saved_at"], r"^\d\d:\d\d:\d\d$")

@@ -44,7 +44,7 @@ The E2E writes screenshots to `casino-tycoon-shots/` in the system temp folder (
 
 ## Files
 
-- `server.py`: stdlib HTTP server and API (`/api/rotate`: `{uid}` for the next angle, or `{uid, facing}`; `/api/buy` and `/api/move` take an optional `facing`; a bad facing is HTTP 400; `GET /api/kit` returns the parsed Upright v1 kit; `POST /api/machine-look` `{uid, body_color?, led_color?, topper_art?: null, belly_art?: null, reset?: true}` (a colour must be `#rrggbb`, null = game default); `POST /api/machine-art?uid=&slot=topper|belly` with the raw image as the body (PNG, JPG or WebP, checked by its header bytes; anything else is HTTP 400 and nothing is written); `GET /api/machine-review?uid=&through=` returns one cabinet's columns and history)
+- `server.py`: stdlib HTTP server and API (The retired `/api/buy`, `/api/move` and `/api/rotate` endpoints return HTTP 400; `/api/buy-bank` and `/api/move-bank` work with fixed bank spots; every cabinet faces front; `GET /api/kit` returns the parsed Upright v1 kit; `POST /api/machine-look` `{uid, body_color?, led_color?, topper_art?: null, belly_art?: null, reset?: true}` (a colour must be `#rrggbb`, null = game default); `POST /api/machine-art?uid=&slot=topper|belly` with the raw image as the body (PNG, JPG or WebP, checked by its header bytes; anything else is HTTP 400 and nothing is written); `GET /api/machine-review?uid=&through=` returns one cabinet's columns and history)
 - `ct/paths.py`: the sibling-folder defaults for the math and pieces dirs
 - `ct/kit.py`: reads and checks `v1/pieces/modular/upright-v1/upright.yaml` and its files
 - `web/modular.js`: the Upright v1 compositor (runs in the browser)

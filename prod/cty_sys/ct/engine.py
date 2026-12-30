@@ -780,70 +780,128 @@ class Game:
         self.dirty = True
         return b
 
+    def _label_bank(self, b):
+        games = []
+        for uid in b.get("uids", []):
+            game = self.machine(uid)["game"]
+            if game not in games:
+                games.append(game)
+        if len(games) > 1:
+            b["mixed"] = True
+            b["label"] = "Mixed bank"
+        elif b.get("mixed"):
+            b.pop("mixed", None)
+            b.pop("label", None)
+
+    def force_front_facing(self):
+        for m in self.state.get("machines", []):
+            m["facing"] = "sw"
+        for b in self.state.get("banks", []):
+            if "facing" in b:
+                b["facing"] = "sw"
+
     def migrate_to_banks(self):
         """Migrate legacy free-placed saves (v0.1.1 and earlier) into fixed-spot front-facing banks.
-        Preserves every machine's uid, game, rtp, bets, and full daily history; any overflow machines go to storage."""
+        Preserves every machine's uid, game, rtp, bets, and full daily history; overflow machines become stored banks."""
         banks = self.state.setdefault("banks", [])
         self.state.setdefault("next_bank_id", len(banks) + 1)
         banked_uids = {uid for b in banks for uid in b.get("uids", [])}
         unbanked = [m for m in self.floor_machines() if m["uid"] not in banked_uids]
-        if not unbanked:
+        previously_stored = [m for m in self.state["machines"] if m["stored"] and m["uid"] not in banked_uids]
+        for b in banks:
+            self._label_bank(b)
+        if any(m.get("facing") != "sw" for m in self.state["machines"]):
+            self.force_front_facing()
+            self.dirty = True
+        if not unbanked and not previously_stored:
             return {"migrated": 0, "banks_created": 0, "stored_overflow": 0}
-        # Group unbanked floor machines by game (preserving order, largest groups first)
         groups = {}
         for m in unbanked:
             groups.setdefault(m["game"], []).append(m)
         ordered = sorted(groups.values(), key=lambda grp: -len(grp))
-        # Available unlocked spots on current tier
         tier = self.state.get("floor_tier", 1)
         taken_spots = {b["spot_id"] for b in banks if b.get("spot_id") and not b.get("stored")}
         avail_spots = [s for s in BANK_SPOTS if s["unlock_tier"] <= tier and s["id"] not in taken_spots]
-        # Flatten into chunks that fit unlocked spots, preferring matching shapes
         remaining = [m for grp in ordered for m in grp]
         migrated = 0
         banks_created = 0
-        for spot in avail_spots:
-            if not remaining:
-                break
-            # Pick best fitting shape for how many machines remain
-            n = len(remaining)
-            cand_shapes = [BANK_SHAPES[sid] for sid in spot["shapes"]]
-            # Prefer a shape whose seats <= n (largest first), else smallest shape if n >= 1 (pad? no, only use real machines)
-            fitting = [sh for sh in cand_shapes if sh["seats"] <= n]
-            if fitting:
-                sh = max(fitting, key=lambda s: s["seats"])
-                take = remaining[:sh["seats"]]
-                remaining = remaining[sh["seats"]:]
-            else:
-                # Partial fill of smallest shape on this spot (preserve player's machines on floor!)
-                sh = min(cand_shapes, key=lambda s: s["seats"])
-                take = remaining
-                remaining = []
+
+        def regroup(machines):
+            out = {}
+            for m in machines:
+                out.setdefault(m["game"], []).append(m)
+            return sorted(out.values(), key=lambda grp: -len(grp))
+
+        def add_bank(sh, take, spot=None):
+            nonlocal banks_created
+            used = {b["id"] for b in banks}
+            while f"B{self.state['next_bank_id']}" in used:
+                self.state["next_bank_id"] += 1
             bid = f"B{self.state['next_bank_id']}"
             self.state["next_bank_id"] += 1
-            tr = TROPE_BY_GAME.get(take[0]["game"], "fruit")
             uids = []
             for idx, m in enumerate(take):
-                dx, dy = sh["offsets"][idx]
-                m.update({"x": spot["x"] + dx, "y": spot["y"] + dy, "stored": False, "facing": "sw",
-                          "bank_id": bid, "spot_id": spot["id"], "bank_shape": sh["id"], "seat_index": idx,
+                m.update({"stored": spot is None,
+                          "x": spot["x"] + sh["offsets"][idx][0] if spot else None,
+                          "y": spot["y"] + sh["offsets"][idx][1] if spot else None,
+                          "facing": "sw", "bank_id": bid, "spot_id": spot["id"] if spot else None,
+                          "bank_shape": sh["id"], "seat_index": idx,
                           "trope": m.get("trope") or TROPE_BY_GAME.get(m["game"], "fruit")})
                 uids.append(m["uid"])
-                migrated += 1
-            banks.append({
-                "id": bid, "spot_id": spot["id"], "shape": sh["id"], "game": take[0]["game"],
-                "uids": uids, "trope": tr, "stored": False,
+            bank = {
+                "id": bid, "spot_id": spot["id"] if spot else None, "shape": sh["id"], "game": take[0]["game"],
+                "uids": uids, "trope": TROPE_BY_GAME.get(take[0]["game"], "fruit"), "stored": spot is None,
                 "jackpot_pool": 1000 if (sh["shared_ticker"] or sh["marquee_back"]) else 0,
-            })
+            }
+            self._label_bank(bank)
+            banks.append(bank)
             banks_created += 1
-        # Any overflow machines that couldn't fit on current tier's unlocked spots go safely to storage
-        stored_overflow = 0
-        for m in remaining:
-            m["stored"], m["x"], m["y"] = True, None, None
-            m["facing"] = "sw"
-            stored_overflow += 1
-        if migrated or stored_overflow:
-            self.dirty = True
+
+        # Fill the largest spots first so each bank can hold one game without leaving floor seats empty.
+
+        plan = list(avail_spots)
+        if len(remaining) > min((max(BANK_SHAPES[sid]["seats"] for sid in sp["shapes"]) for sp in avail_spots), default=0):
+            plan.sort(key=lambda sp: -max(BANK_SHAPES[sid]["seats"] for sid in sp["shapes"]))
+        for spot in plan:
+            if not remaining:
+                break
+            n = len(remaining)
+            cand_shapes = [BANK_SHAPES[sid] for sid in spot["shapes"]]
+            fitting = [sh for sh in cand_shapes if sh["seats"] <= n]
+            sh = max(fitting, key=lambda s: s["seats"]) if fitting else min(cand_shapes, key=lambda s: s["seats"])
+            need = min(sh["seats"], n)
+            game_groups = regroup(remaining)
+            same = [grp for grp in game_groups if len(grp) >= need]
+            if same:
+                take = same[0][:need]
+            else:
+                # Mix only when no single game can fill the bank.
+                take = [m for grp in game_groups for m in grp][:need]
+            chosen = {m["uid"] for m in take}
+            remaining = [m for m in remaining if m["uid"] not in chosen]
+            add_bank(sh, take, spot)
+            migrated += len(take)
+
+        # Overflow and previously stored units become stored banks, one game per bank.
+        stored_overflow = len(remaining)
+        storage_groups = regroup(remaining + previously_stored)
+        shapes = sorted((BANK_SHAPES[k] for k in ("endcap2", "carousel3", "row4", "row6", "double10")),
+                        key=lambda x: x["seats"])
+        # Keep stored banks small enough to fit at least one unlocked spot on this floor.
+        usable = {sid for sp in BANK_SPOTS if sp["unlock_tier"] <= tier for sid in sp["shapes"]}
+        usable_shapes = [x for x in shapes if x["id"] in usable] or shapes
+        largest = usable_shapes[-1]["seats"]
+        for grp in storage_groups:
+            count = (len(grp) + largest - 1) // largest
+            size, extra = divmod(len(grp), count)
+            start = 0
+            for i in range(count):
+                length = size + (1 if i < extra else 0)
+                take = grp[start:start + length]
+                start += length
+                sh = next(x for x in usable_shapes if x["seats"] >= len(take))
+                add_bank(sh, take)
+        self.dirty = True
         return {"migrated": migrated, "banks_created": banks_created, "stored_overflow": stored_overflow}
 
     # ------------------------------------------------------- Pass 9: aisles

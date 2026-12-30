@@ -276,9 +276,9 @@ class TestLookApi(unittest.TestCase):
             return e.code, (json.loads(b) if b.startswith(b"{") else b)
 
     def setUp(self):
-        self.req("POST", "/api/new", {"name": "Look Api", "seed": "4"})
-        self.req("POST", "/api/buy", {"game": "Dust Archive", "x": 1, "y": 1, "facing": "sw"})
-        self.req("POST", "/api/buy", {"game": "Wire Garden", "x": 3, "y": 1})
+        from helpers import write_legacy_save
+        slug = write_legacy_save("Look Api", ["Dust Archive", "Wire Garden"])
+        self.req("POST", "/api/load", {"slug": slug})
 
     def test_kit_endpoint(self):
         code, j = self.req("GET", "/api/kit")

@@ -177,13 +177,16 @@ class Handler(BaseHTTPRequestHandler):
                     slug = b.get("slug")
                     g = engine.Game(data(), storage.load_state(slug))
                     g.owns_save = slug
-                    if b.get("migrate_banks"):
-                        g.migrate_to_banks()
+                    g.migrate_to_banks()
+                    g.force_front_facing()
                     GAME["g"] = g
                     return self.send(200, {"state": g.view()})
                 g = self.game()
-                if p == "/api/buy":
-                    m = g.buy(b.get("game"), b.get("x"), b.get("y"), b.get("facing"))
+                if p in ("/api/buy", "/api/move", "/api/rotate"):
+                    action = {"/api/buy": "buying", "/api/move": "moving", "/api/rotate": "rotating"}[p]
+                    if p == "/api/rotate":
+                        raise engine.ActionError("Rotating cabinets is no longer supported. Every cabinet faces the viewer.")
+                    raise engine.ActionError(f"Single-cabinet {action} is no longer supported. Buy or move a bank on a bank spot.")
                 elif p == "/api/buy-bank":
                     m = g.buy_bank(b.get("game"), b.get("spot_id"), b.get("shape"), b.get("trope"))
                 elif p == "/api/move-bank":
@@ -196,10 +199,6 @@ class Handler(BaseHTTPRequestHandler):
                     m = g.set_bank_config(b.get("bank_id"), b.get("rtp"), b.get("min_bet"), b.get("max_bet"), b.get("preset"), b.get("trope"))
                 elif p == "/api/migrate-banks":
                     m = g.migrate_to_banks()
-                elif p == "/api/move":
-                    m = g.move(b.get("uid"), b.get("x"), b.get("y"), b.get("facing"))
-                elif p == "/api/rotate":
-                    m = g.rotate(b.get("uid"), b.get("facing"))
                 elif p == "/api/store":
                     m = g.store(b.get("uid"))
                 elif p == "/api/sell":
@@ -268,6 +267,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "current": {"name": name or st["name"], "slug": slug, "day": st["day"], "bankroll": st["bankroll"]}})
         if name is not None:
             st["name"], st["slug"] = name, slug
+        g.force_front_facing()
         path = storage.save_state(st)
         g.owns_save, g.dirty = slug, False
         rel = os.path.relpath(path, ROM)

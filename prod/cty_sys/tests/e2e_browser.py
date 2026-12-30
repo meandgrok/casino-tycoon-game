@@ -268,14 +268,14 @@ def run(base):
             pg.click('.cab[data-uid="'+pair["uids"][0]+'"]')
             cash=g.state()["bankroll"];cost=g.state()
             game=next(x for x in cost["catalog"] if x["game"]=="Night Market")
-            pg.click("#btn-sell-bank");pg.wait_for_selector("#sell-modal")
+            pg.click("#btn-sell-bank");pg.wait_for_selector("#side #sell-confirm")
             check("Sell asks before removing a bank",len(g.state()["banks"])==2)
-            pg.click("#confirm-cancel")
+            pg.click("#sell-cancel")
             check("cancelling Sell keeps the bank",len(g.state()["banks"])==2 and g.state()["bankroll"]==cash)
             pg.click("#btn-sell-bank");pg.keyboard.press("Escape")
             check("Escape cancels Sell",len(g.state()["banks"])==2)
             pg.click("#btn-sell-bank")
-            g.click_api("#confirm-ok","/api/sell-bank")
+            g.click_api("#sell-confirm-ok","/api/sell-bank")
             check("confirmed Sell refunds half the bank cost",g.state()["bankroll"]==cash+game["buy_cost"] and len(g.state()["banks"])==1)
 
             # Unsaved-progress guard.
@@ -288,15 +288,67 @@ def run(base):
             check("cancel keeps the unsaved casino",g.state()["name"]==NAME)
 
             # Legacy save migration through the actual Load button.
-            g.api("/api/new",{"name":"Legacy Browser Save","seed":"99"})
-            for i,face in enumerate(["nw","ne","se"]):
-                g.api("/api/buy",{"game":"Static Hour","x":1+i,"y":1,"facing":face})
-            g.api("/api/run-day",{})
-            path=g.edit_save("Legacy Browser Save",banks=None,next_bank_id=None)
+            sys.path.insert(0, os.path.join(ROM, "tests"))
+            sys.path.insert(0, ROM)
+            from helpers import write_legacy_save
+            from ct import data as ctdata, engine as ctengine, storage as ctstorage
+            old_dir = os.environ.get("CT_SAVES_DIR")
+            os.environ["CT_SAVES_DIR"] = g.saves
+            try:
+                write_legacy_save("Legacy Browser Save", ["Static Hour"] * 3, seed="99")
+                legacy = ctengine.Game(ctdata.load(), ctstorage.load_state("legacy-browser-save"))
+                legacy.run_day()
+                with open(os.path.join(g.saves, "legacy-browser-save.yaml"), "w") as fh:
+                    yaml.safe_dump(legacy.state, fh)
+                write_legacy_save("Legacy Overflow Browser", ["Static Hour", "Wire Garden", "Moon Pawnshop", "Night Market", "Lost & Found"])
+            finally:
+                if old_dir is None: os.environ.pop("CT_SAVES_DIR", None)
+                else: os.environ["CT_SAVES_DIR"] = old_dir
             g.load_ui("legacy-browser-save")
             st=g.state()
             check("loading a legacy save migrates its machines into a front-facing bank",len(st["banks"])==1 and len(st["machines"])==3 and all(m["facing"]=="sw" and m["history"] for m in st["machines"]))
             check("migrated legacy machines render on stools",pg.locator("#sprites .cab").count()==3 and pg.locator("#sprites .tq-stool").count()==3)
+
+            g.load_ui("legacy-overflow-browser")
+            st=g.state()
+            stored=[b for b in st["banks"] if b["stored"]]
+            check("legacy overflow is a stored bank",len(stored)==1 and len(stored[0]["uids"])==1 and all(m.get("bank_id") for m in st["machines"]))
+            def menu_on_tile(x,y):
+                pg.locator(f'#tiles .tile[data-x="{x}"][data-y="{y}"]').dispatch_event("contextmenu",{"clientX":300,"clientY":300,"bubbles":True,"cancelable":True})
+                pg.wait_for_timeout(100)
+                return pg.locator("#ctx").inner_text() if pg.locator("#ctx").is_visible() else ""
+            pg.locator('.cab[data-uid="'+st["banks"][0]["uids"][0]+'"]').dispatch_event("contextmenu",{"clientX":300,"clientY":300,"bubbles":True,"cancelable":True})
+            bank_menu=pg.locator("#ctx").inner_text()
+            check("mixed bank menu is honest and has no Rotate","mixed bank" in bank_menu.lower() and "Rotate" not in bank_menu,bank_menu)
+            carpet=menu_on_tile(4,6)
+            check("empty carpet with no open spots offers no single-machine purchase","Buy & Place here" not in carpet and pg.locator("#ctx:not([hidden]) .ctx-item").count()==0,carpet)
+            g.api("/api/store-bank",{"bank_id":st["banks"][0]["id"]});g.resume()
+            carpet=menu_on_tile(4,6)
+            pg.wait_for_timeout(50)
+            check("empty carpet offers bank purchases on an open spot","buy a bank · main row" in carpet.lower() and "seats" in carpet.lower() and "$16,800" in carpet,carpet)
+            pg.keyboard.press("Escape")
+            locked=menu_on_tile(1,4)
+            check("locked spot offers no purchase","Locked until" in locked and "$" not in locked,locked)
+            pg.keyboard.press("Escape")
+
+            pg.click("#btn-play-buy");pg.click('[data-btab="cabinets"]')
+            row=pg.locator('.store-item[data-bank="'+stored[0]["id"]+'"]')
+            check("My cabinets shows only stored banks",pg.locator("#side .store-item[data-uid]").count()==0 and row.count()==1)
+            row.locator(".sell-stored-bank").click()
+            cash=g.state()["bankroll"]
+            check("selling a stored bank asks inline","Sell for" in row.locator("#sell-confirm").inner_text() and not pg.locator("#modal").is_visible())
+            pg.click("#sell-cancel")
+            check("cancelling the inline sale keeps credits and bank",g.state()["bankroll"]==cash and len(g.state()["banks"])==2)
+            row.locator(".place-stored-bank").click()
+            g.click_api('.bank-spot[data-spot="S1"]',"/api/move-bank")
+            st=g.state()
+            placed=next(b for b in st["banks"] if b["id"]==stored[0]["id"])
+            check("migrated stored bank can be placed on a spot",placed["spot_id"]=="S1" and not placed["stored"])
+            partial=menu_on_tile(3,1)
+            check("unused seat of a partial bank never offers a single machine","Buy" not in partial and "Rotate" not in partial,partial)
+            pg.keyboard.press("Escape")
+            pg.keyboard.press("r");pg.wait_for_timeout(100)
+            check("R leaves every cabinet facing front",all(m["facing"]=="sw" for m in g.state()["machines"]))
             g.done()
         finally:
             browser.close()
