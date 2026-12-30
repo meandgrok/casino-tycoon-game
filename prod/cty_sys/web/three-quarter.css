@@ -1064,3 +1064,170 @@ html body.cty-landscape #stage#stage#stage#stage .cz-stat::before { left: -7px; 
 html body.cty-landscape #stage#stage#stage#stage :is(.btn, .btab, .bank-shape-btn, .bank-trope-btn, .preset-btn, .speed, .filter, .bp-tab, .cz-preset, .edge-icons .ib) {
   transition: none !important;
 }
+
+
+/* Content sits inside the 32 px nine-slice frame on every side. */
+
+html body.cty-landscape #stage#stage#stage#stage :is(.panel, #side, #floor-stats, #modal-card):not(#cz-banner):not(.zp-stack):not(#run-hud) {
+  box-sizing: border-box !important;
+    padding: 30px !important;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #side { width: 414px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #side > * { margin-left: 0 !important; margin-right: 0 !important; min-width: 0; max-width: 100%; }
+
+html body.cty-landscape #stage#stage#stage#stage #side :is(.build-head, .build-body, .build-subrow) { width: 100%; margin-top: 0; box-sizing: border-box; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .build-head { padding: 0 0 6px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .build-body { padding: 4px 0 0 !important; scrollbar-width: thin; scrollbar-color: #a66d28 transparent; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .build-subrow { height: auto !important; min-height: 24px; padding: 6px 0 4px !important; flex-wrap: wrap; gap: 3px 8px; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .build-title-row { gap: 7px; flex-wrap: wrap; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .build-title-row h3 { font-size: 13px !important; letter-spacing: .04em !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .build-title-row span { flex: 1 1 180px; font-size: 10.5px !important; line-height: 1.25; }
+
+html body.cty-landscape #stage#stage#stage#stage #side :is(.btab, .bank-shape-btn) {
+  min-width: 0; box-sizing: border-box; white-space: normal !important;
+  padding: 3px 6px !important; font-size: 10px !important; line-height: 1.15;
+  text-align: center; overflow: visible;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #side .btab { height: auto !important; min-height: 29px; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .scard { min-width: 0; height: auto; min-height: 44px; gap: 7px; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .scard .tx { flex: 1 1 auto; min-width: 0; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .scard .tx :is(b, span) { white-space: normal; overflow-wrap: anywhere; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .scard .pr { flex: none; min-width: max-content; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .cz-row { flex-wrap: wrap; min-width: 0; }
+
+html body.cty-landscape #stage#stage#stage#stage #side .bank-trope-btn {
+  min-width: 0; box-sizing: border-box; white-space: normal !important;
+  padding: 8px 7px 10px !important; font-size: 10px !important;
+  line-height: 1.15; text-align: center;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #floor-stats { width: 288px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #floor-stats .fs-head { padding: 0 !important; margin: 0 0 8px !important; align-items: center; gap: 8px; }
+
+html body.cty-landscape #stage#stage#stage#stage #floor-stats #btn-close-stats {
+  width: 28px !important; min-width: 28px !important; height: 28px !important;
+  min-height: 28px !important; padding: 0 !important; flex: none;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #floor-stats dl { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; }
+
+html body.cty-landscape #stage#stage#stage#stage #floor-stats dl dt { font-size: 11px !important; line-height: 1.2; padding: 2px 0 !important; }
+
+
+
+/* Fixed-size chips grow around their text. */
+
+html body.cty-landscape #stage#stage#stage#stage :is(#floor-stats dd, .hud-counts > span, .cz-stat) {
+  box-sizing: border-box !important;
+  border: 0 solid transparent !important;
+  width: auto !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  flex: none;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #floor-stats dd {
+  display: block !important; min-width: 48px;
+  padding: 4px 13px 5px !important; font-size: 10.5px !important;
+  line-height: 14px !important; justify-self: end;
+}
+
+html body.cty-landscape #stage#stage#stage#stage :is(.hud-counts > span, .cz-stat) {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  padding: 4px 12px 5px !important; min-height: 26px;
+  font-size: 11px !important; line-height: 16px !important;
+}
+
+html body.cty-landscape #stage#stage#stage#stage :is(#floor-stats dd, .hud-counts > span, .cz-stat)::before { inset: 0 !important; width: auto !important; height: auto !important; }
+
+html body.cty-landscape #stage#stage#stage#stage :is(.hud-counts b, .cz-stat b) { font-size: 11px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #cz-banner .cz-right { gap: 8px !important; flex: none; }
+
+html body.cty-landscape #stage#stage#stage#stage #run-hud {
+  box-sizing: border-box !important; max-width: calc(100% - 560px) !important;
+  width: max-content !important; padding: 7px 30px !important; gap: 12px !important;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #run-hud::before { inset: -7px -20px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-clock { flex: none; min-width: 88px; }
+
+html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-counts { flex: none; gap: 6px !important; padding: 0 8px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-speed { flex: none; }
+
+html body.cty-landscape #stage#stage#stage#stage #run-hud .hud-speed .speed {
+  box-sizing: border-box !important; min-width: 36px !important;
+  height: 34px !important; padding: 0 7px !important;
+  display: inline-flex !important; align-items: center; justify-content: center;
+}
+
+html body.cty-landscape #stage#stage#stage#stage :is(.casino-btn, .pill-stat, #kpi-daylabel) {
+  box-sizing: border-box !important; padding-left: 20px !important; padding-right: 20px !important;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #cz-banner .cz-badge { padding-left: 14px !important; padding-right: 14px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #modal-card { max-width: min(900px, 94vw) !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #modal-card > :first-child > :first-child { margin-top: 0 !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #modal-card p { overflow-wrap: anywhere; }
+
+html body.cty-landscape #stage#stage#stage#stage #eod .eod-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+
+html body.cty-landscape #stage#stage#stage#stage #eod .stile {
+  box-sizing: border-box !important;   padding: 30px !important; min-width: 0; overflow-wrap: anywhere;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #eod .stile::before { inset: 0 !important; border-image-width: 32px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #eod .stile h4 { font-size: 11px !important; line-height: 1.2 !important; letter-spacing: 0 !important; margin: 0 0 4px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #eod .stile .big { font-size: 19px !important; line-height: 1.25 !important; justify-content: center; }
+
+html body.cty-landscape #stage#stage#stage#stage #eod .stile small { display: block; font-size: 10.5px !important; line-height: 1.25 !important; margin-top: 3px; }
+
+html body.cty-landscape #stage#stage#stage#stage #floor.tq-floor .bank-spot.empty { box-sizing: border-box; padding: 4px 6px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage #floor.tq-floor .bank-spot.empty .spot-tag {
+  display: block !important; box-sizing: border-box !important;
+  width: max-content; max-width: 100% !important; max-height: 100%;
+  padding: 5px 14px !important; white-space: normal !important;
+  overflow: visible !important; text-overflow: clip !important;
+  overflow-wrap: anywhere; text-align: center; text-wrap: balance;
+  line-height: 1.2 !important; font-size: min(15px, calc(var(--cfs, 12px) * .85)) !important;
+}
+
+html body.cty-landscape #stage#stage#stage#stage #floor.tq-floor .bank-spot.empty .spot-tag.spot-tag-narrow {
+  width: 100%; padding: 4px 12px !important;
+  font-size: min(12px, calc(var(--cfs, 12px) * .64)) !important; line-height: 1.15 !important;
+}
+
+
+/* Restore frames removed by the zero-width border; keep the cash and day art clear. */
+html body.cty-landscape #stage#stage#stage#stage #topbar .cz-badge { padding-left: 14px !important; padding-right: 14px !important; }
+html body.cty-landscape #stage#stage#stage#stage #run-hud { padding-left: 36px !important; padding-right: 34px !important; }
+html body.cty-landscape #stage#stage#stage#stage #run-hud::before { inset: -10px -20px !important; }
+html body.cty-landscape #stage#stage#stage#stage #side .bank-shape-btn { min-height: 40px; }
+html body.cty-landscape #stage#stage#stage#stage #eod .stile { padding: 30px !important; }
+
+html body.cty-landscape #stage#stage#stage#stage :is(.panel, #side, #floor-stats, #modal-card, #eod .stile):not(#cz-banner):not(.zp-stack):not(#run-hud) { border-width: 2px !important; border-style: solid !important; border-color: transparent !important; }
+html body.cty-landscape #stage#stage#stage#stage #eod .stile::before { inset: -2px !important; }
+html body.cty-landscape #stage#stage#stage#stage #side .bank-shape-btn { text-wrap: balance; }

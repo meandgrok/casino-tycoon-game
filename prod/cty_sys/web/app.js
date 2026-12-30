@@ -449,7 +449,7 @@ function renderFloor() {
         const shName = fl.bank_shapes?.[sp.default_shape]?.name || sp.default_shape;
         spotItems.push(["spot:" + sp.id,
           `<div class="${cls}" data-spot="${sp.id}" title="${esc(sp.name)} · Fits: ${sp.shapes.join(", ")}" style="left:${p.x + 4}px;top:${p.y + 4}px;width:${sw}px;height:${sh}px">`
-          + `<span class="spot-tag">+ ${esc(sp.w <= 2 ? sp.name.replace(" End-Cap", " Pair") : sp.name)}</span></div>`
+          + `<span class="spot-tag${sp.w <= 2 ? " spot-tag-narrow" : ""}">+ ${esc(sp.name)}</span></div>`
         ]);
       } else {
         const bank = (S.st.banks || []).find((b) => b.id === sp.bank_id);
