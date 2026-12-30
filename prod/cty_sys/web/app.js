@@ -634,7 +634,8 @@ function fitFloor() {
     statsRight = Math.max(0, statsEl.getBoundingClientRect().right - w.getBoundingClientRect().left);
   }
   const leftPad = inEdit ? 24 : (statsRight ? Math.round(statsRight + 4) : 56);
-  const rightPad = inEdit ? 388 : 56;
+  const editSide = inEdit ? $('#side') : null;
+  const rightPad = inEdit ? Math.max(388, editSide ? (parseFloat(getComputedStyle(editSide).width) || 0) + 10 : 0) : 56;
   const topPad = 94;
   const botPad = inEdit ? 12 : 78;
   const availW = Math.max(200, W - leftPad - rightPad);
